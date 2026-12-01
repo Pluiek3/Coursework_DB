@@ -124,6 +124,7 @@ Rectangle {
                                 parent.parent.isExpanded = !parent.parent.isExpanded
                                 if (parent.parent.isExpanded) {
                                     backend.selectDictionary(modelData.id)
+                                    root.viewRequested("dictionary") 
                                 }
                             }
                         }
@@ -136,11 +137,11 @@ Rectangle {
                         Layout.leftMargin: 20
 
                         Repeater {
-                            model: parent.visible ? backend.modules : null
+                            model: parent.visible ? backend.dictionaryModules : null
                             delegate: ModuleItem {
                                 title: modelData.name
                                 onClicked: {
-                                    backend.selectModule(modelData.name)
+                                    backend.selectModule(modelData.id, modelData.name)
                                     root.viewRequested("module")
                                 }
                             }

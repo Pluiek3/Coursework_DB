@@ -23,8 +23,10 @@ ApplicationWindow {
                     mainStack.replace(homeViewComp)
                 } else if (viewName === "profile") {
                     mainStack.replace(profileViewComp)
+		} else if (viewName === "dictionary") {
+                    mainStack.replace(dictionaryViewComp)
                 } else if (viewName === "module") {
-                    console.log("Выбран модуль: " + backend.currentModule)
+                    mainStack.replace(moduleViewComp)
                 }
             }
         }
@@ -55,5 +57,20 @@ ApplicationWindow {
     Component { 
         id: profileViewComp 
         ProfileView {} 
+    }
+    
+    Component { 
+        id: dictionaryViewComp 
+        DictionaryView {
+            onModuleClicked: (moduleId, moduleName) => {
+                backend.selectModule(moduleId, moduleName)
+                mainStack.replace(moduleViewComp)
+            }
+        } 
+    }
+    
+    Component { 
+        id: moduleViewComp 
+        ModuleView {} 
     }
 }

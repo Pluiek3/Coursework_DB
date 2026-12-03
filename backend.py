@@ -14,7 +14,7 @@ class Backend(QObject):
             "port": "5432"
         }
         self._dictionaries = []
-        self._dictionary_modules = []
+        self._dictionary_modules = [] # Оставляем для DictionaryView
         self._module_cards = []
         self._current_dict_name = ""
         self._current_dict_id = -1
@@ -35,11 +35,26 @@ class Backend(QObject):
                 JOIN language l1 ON d.source_language_id = l1.id
                 JOIN language l2 ON d.target_language_id = l2.id
             """)
-            self._dictionaries = [{"id": r[0], "name": r[1], "language": f"{r[2]} - {r[3]}"} for r in cur.fetchall()]
+            rows = cur.fetchall()
+            self._dictionaries = []
+            
+            for row in rows:
+                dict_id = row[0]
+                cur.execute("SELECT id, name FROM module WHERE dictionary_id = %s", (dict_id,))
+                modules = [{"id": m[0], "name": m[1]} for m in cur.fetchall()]
+                
+                self._dictionaries.append({
+                    "id": dict_id, 
+                    "name": row[1], 
+                    "language": f"{row[2]} ➔ {row[3]}",
+                    "modules": modules
+                })
+                
             cur.close()
             conn.close()
+            self.dataChanged.emit()
         except Exception as e:
-            print(f"Ошибка БД: {e}")
+            print(f"Ошибка БД (load_dictionaries): {e}")
 
     @Property(list, notify=dataChanged)
     def dictionaries(self): return self._dictionaries
@@ -64,8 +79,10 @@ class Backend(QObject):
             cur = conn.cursor()
             cur.execute("SELECT name FROM dictionary WHERE id = %s", (dict_id,))
             self._current_dict_name = cur.fetchone()[0]
+            
             cur.execute("SELECT id, name FROM module WHERE dictionary_id = %s", (dict_id,))
             self._dictionary_modules = [{"id": r[0], "name": r[1]} for r in cur.fetchall()]
+            
             self._module_cards = []
             cur.close()
             conn.close()

@@ -137,7 +137,8 @@ Rectangle {
                         Layout.leftMargin: 20
 
                         Repeater {
-                            model: parent.visible ? backend.dictionaryModules : null
+                            model: parent.visible ? modelData.modules : null
+                            
                             delegate: ModuleItem {
                                 title: modelData.name
                                 onClicked: {

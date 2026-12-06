@@ -23,7 +23,7 @@ ApplicationWindow {
                     mainStack.replace(homeViewComp)
                 } else if (viewName === "profile") {
                     mainStack.replace(profileViewComp)
-		} else if (viewName === "dictionary") {
+                } else if (viewName === "dictionary") {
                     mainStack.replace(dictionaryViewComp)
                 } else if (viewName === "module") {
                     mainStack.replace(moduleViewComp)
@@ -36,7 +36,6 @@ ApplicationWindow {
             Layout.fillWidth: true
             Layout.fillHeight: true
             initialItem: homeViewComp
-            
             clip: true 
 
             replaceEnter: Transition {
@@ -48,16 +47,8 @@ ApplicationWindow {
         }
     }
 
-    
-    Component { 
-        id: homeViewComp 
-        HomeView {} 
-    }
-    
-    Component { 
-        id: profileViewComp 
-        ProfileView {} 
-    }
+    Component { id: homeViewComp; HomeView {} }
+    Component { id: profileViewComp; ProfileView {} }
     
     Component { 
         id: dictionaryViewComp 
@@ -71,6 +62,34 @@ ApplicationWindow {
     
     Component { 
         id: moduleViewComp 
-        ModuleView {} 
+        ModuleView {
+            // Ловим сигнал от ModuleView и переключаем экран
+            onExerciseRequested: (mode) => {
+                if (mode === "direct") mainStack.replace(exerciseDirectComp)
+                else if (mode === "back") mainStack.replace(exerciseBackComp)
+                else if (mode === "match") mainStack.replace(matchingViewComp)
+            }
+        } 
+    }
+    
+    Component { 
+        id: matchingViewComp 
+        MatchingView { 
+            onGoBackToModules: mainStack.replace(moduleViewComp) 
+        } 
+    }
+    Component { 
+        id: exerciseDirectComp 
+        ExerciseView { 
+            mode: "direct" 
+            onGoBackToModules: mainStack.replace(moduleViewComp) // Возврат к модулю
+        } 
+    }
+    Component { 
+        id: exerciseBackComp 
+        ExerciseView { 
+            mode: "back" 
+            onGoBackToModules: mainStack.replace(moduleViewComp) // Возврат к модулю
+        } 
     }
 }

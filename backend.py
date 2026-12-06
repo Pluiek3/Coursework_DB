@@ -14,7 +14,7 @@ class Backend(QObject):
             "port": "5432"
         }
         self._dictionaries = []
-        self._dictionary_modules = [] # Оставляем для DictionaryView
+        self._dictionary_modules = []
         self._module_cards = []
         self._current_dict_name = ""
         self._current_dict_id = -1

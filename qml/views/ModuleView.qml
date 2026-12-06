@@ -1,27 +1,62 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
-
 import "../components"
 
 Rectangle {
     id: root
     color: "#F4F6F8"
 
+    // Сигнал для запуска упражнения
+    signal exerciseRequested(string mode)
+
     ColumnLayout {
         anchors.fill: parent
         anchors.margins: 40
         spacing: 20
-	
+
+        // Заголовок и кнопки управления
         RowLayout {
             Layout.fillWidth: true
             Text {
                 text: "Модуль: " + backend.currentModuleName
                 font.pixelSize: 36; font.bold: true; color: "#2E3856"
-                Layout.fillWidth: true // Добавлено, чтобы текст растягивался и толкал кнопку вправо
+                Layout.fillWidth: true
             }
             
-             Button {
+            // Кнопка "Упражнения" с выпадающим меню
+            Button {
+                text: "Упражнения"
+                font.pixelSize: 16
+                padding: 12
+                background: Rectangle { color: "#4255FF"; radius: 8 }
+                contentItem: Text { 
+                    text: parent.text; color: "white"; font: parent.font; 
+                    horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter 
+                }
+                onClicked: exerciseMenu.open()
+
+                Menu {
+                    id: exerciseMenu
+                    y: parent.height
+                    
+                    MenuItem { 
+                        text: "Прямой перевод" 
+                        onTriggered: root.exerciseRequested("direct") 
+                    }
+                    MenuItem { 
+                        text: "Обратный перевод" 
+                        onTriggered: root.exerciseRequested("back") 
+                    }
+                    MenuItem { 
+                        text: "Сопоставление" // <--- ДОБАВЛЕНО
+                        onTriggered: root.exerciseRequested("match") 
+                    }
+                }
+            }
+
+            // Кнопка "Добавить карточку"
+            Button {
                 text: "+ Добавить карточку"
                 font.pixelSize: 16
                 padding: 12
@@ -39,7 +74,7 @@ Rectangle {
                     cardDialog.open()
                 }
             }
-        } 
+        }
 
         ListView {
             Layout.fillWidth: true
@@ -49,16 +84,19 @@ Rectangle {
             model: backend.moduleCards
 
             delegate: Rectangle {
-                width: ListView.view.width; height: 80
-                radius: 8; color: "#FFFFFF"
+                width: ListView.view.width
+                height: 80
+                radius: 8
+                color: "#FFFFFF"
                 border.color: "#E2E8F0"
 
                 RowLayout {
                     anchors.fill: parent
                     anchors.margins: 15
                     spacing: 15
-                    
-                                        ColumnLayout {
+
+                    // Левая часть: текст и теги
+                    ColumnLayout {
                         Layout.fillWidth: true
                         Layout.alignment: Qt.AlignVCenter
                         spacing: 5
@@ -68,8 +106,6 @@ Rectangle {
                                 text: modelData.term; 
                                 font.pixelSize: 20; font.bold: true; color: "#2E3856" 
                             }
-                            
-                           
                             Rectangle {
                                 visible: modelData.tags !== ""
                                 color: "#E2F0D9"; radius: 4
@@ -79,19 +115,16 @@ Rectangle {
                                     text: modelData.tags; color: "#2E7D32"; font.pixelSize: 10 
                                 }
                             }
-
-                            
-                            Item { Layout.fillWidth: true } 
+                            Item { Layout.fillWidth: true }
                         }
                         Text { 
                             text: modelData.translation; 
-                            
-                            
                             font.pixelSize: 18; color: "#3EB489" 
                         }
                     }
-                    
-                     RowLayout {
+
+                    // Правая часть: Кнопки
+                    RowLayout {
                         Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
                         spacing: 5
 

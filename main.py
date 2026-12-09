@@ -2,7 +2,9 @@ import sys
 import os
 from PySide6.QtGui import QGuiApplication
 from PySide6.QtQml import QQmlApplicationEngine
-from backend import Backend
+
+# Импортируем бэкенд из нового места
+from app.backend import Backend
 
 if __name__ == "__main__":
     app = QGuiApplication(sys.argv)
@@ -11,6 +13,7 @@ if __name__ == "__main__":
     backend = Backend()
     engine.rootContext().setContextProperty("backend", backend)
 
+    # Путь к QML файлу
     qml_file = os.path.join(os.path.dirname(__file__), "qml", "main.qml")
     engine.load(qml_file)
 

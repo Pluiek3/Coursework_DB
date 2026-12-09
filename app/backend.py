@@ -1,0 +1,157 @@
+from PySide6.QtCore import QObject, Signal, Property, Slot
+from app.database.db import db
+from app.database.models import Dictionary, Language, Module, Card, ModuleCard, Tag, CardTag
+
+class Backend(QObject):
+    dataChanged = Signal()
+
+    def __init__(self):
+        super().__init__()
+        
+        self._dictionaries = []
+        self._dictionary_modules = []
+        self._module_cards = []
+        
+        self._current_dict_name = ""
+        self._current_dict_id = -1
+        self._current_module_name = ""
+        self._current_module_id = -1
+        
+        db.connect(reuse_if_open=True)
+        self.load_dictionaries()
+        
+    def __del__(self):
+        if not db.is_closed():
+            db.close()
+
+    def load_dictionaries(self):
+        try:
+            self._dictionaries = []
+            
+            # все словари
+            query = Dictionary.select()
+            
+            for d in query:
+                # модули для каждого словаря
+                modules_query = Module.select().where(Module.dictionary == d.id)
+                modules_list = [{"id": m.id, "name": m.name} for m in modules_query]
+                
+                self._dictionaries.append({
+                    "id": d.id,
+                    "name": d.name,
+                    "language": f"{d.source_language.name} - {d.target_language.name}",
+                    "modules": modules_list
+                })
+            self.dataChanged.emit()
+        except Exception as e:
+            print(f"Ошибка БД (load_dictionaries): {e}")
+
+    @Property(list, notify=dataChanged)
+    def dictionaries(self): 
+        return self._dictionaries
+
+    @Property(str, notify=dataChanged)
+    def currentDictionaryName(self): 
+        return self._current_dict_name
+
+    @Property(list, notify=dataChanged)
+    def dictionaryModules(self): 
+        return self._dictionary_modules
+
+    @Property(str, notify=dataChanged)
+    def currentModuleName(self): 
+        return self._current_module_name
+
+    @Property(list, notify=dataChanged)
+    def moduleCards(self): 
+        return self._module_cards
+
+    @Slot(int)
+    def selectDictionary(self, dict_id):
+        try:
+            self._current_dict_id = dict_id
+            d = Dictionary.get_by_id(dict_id)
+            self._current_dict_name = d.name
+            
+            modules_query = Module.select().where(Module.dictionary == dict_id)
+            self._dictionary_modules = [{"id": m.id, "name": m.name} for m in modules_query]
+            
+            self._module_cards = []
+            self.dataChanged.emit()
+        except Exception as e:
+            print(f"Ошибка selectDictionary: {e}")
+
+    @Slot(int, str)
+    def selectModule(self, module_id, module_name):
+        self._current_module_id = module_id
+        self._current_module_name = module_name
+        self.load_module_cards()
+
+    def load_module_cards(self):
+        try:
+            query = (Card
+                     .select(Card)
+                     .join(ModuleCard)
+                     .where(ModuleCard.module == self._current_module_id))
+            
+            cards_list = []
+            for c in query:
+                tags_query = (Tag
+                              .select()
+                              .join(CardTag)
+                              .where(CardTag.card == c.id))
+                tags_str = ", ".join([t.name for t in tags_query])
+                
+                cards_list.append({
+                    "id": c.id, 
+                    "term": c.term, 
+                    "translation": c.translation, 
+                    "tags": tags_str
+                })
+            
+            self._module_cards = cards_list
+            self.dataChanged.emit()
+        except Exception as e:
+            print(f"Ошибка load_module_cards: {e}")
+
+    @Slot(str, str, str)
+    def createCard(self, term, translation, tag_name):
+        try:
+            with db.atomic():
+                new_card = Card.create(
+                    dictionary=self._current_dict_id,
+                    term=term,
+                    translation=translation
+                )
+                ModuleCard.create(module=self._current_module_id, card=new_card.id)
+                
+                if tag_name.strip():
+                    tag, created = Tag.get_or_create(name=tag_name.strip())
+                    CardTag.create(card=new_card.id, tag=tag.id)
+            
+            self.load_module_cards()
+        except Exception as e:
+            print(f"Ошибка createCard: {e}")
+
+    @Slot(int, str, str, str)
+    def updateCard(self, card_id, term, translation, tag_name):
+        try:
+            with db.atomic():
+                Card.update(term=term, translation=translation).where(Card.id == card_id).execute()
+                CardTag.delete().where(CardTag.card == card_id).execute()
+                
+                if tag_name.strip():
+                    tag, created = Tag.get_or_create(name=tag_name.strip())
+                    CardTag.create(card=card_id, tag=tag.id)
+            
+            self.load_module_cards()
+        except Exception as e:
+            print(f"Ошибка updateCard: {e}")
+
+    @Slot(int)
+    def deleteCard(self, card_id):
+        try:
+            Card.delete_by_id(card_id)
+            self.load_module_cards()
+        except Exception as e:
+            print(f"Ошибка deleteCard: {e}")

@@ -1,3 +1,4 @@
+import datetime
 from peewee import *
 from app.database.db import db
 
@@ -60,3 +61,17 @@ class Result(BaseModel):
     task = ForeignKeyField(Task, backref='results', on_delete='CASCADE')
     user = ForeignKeyField(AppUser, backref='results', on_delete='CASCADE')
     errors_count = IntegerField(default=0)
+
+class CardProgress(BaseModel):
+    user = ForeignKeyField(AppUser, backref='card_progress', on_delete='CASCADE')
+    card = ForeignKeyField(Card, backref='user_progress', on_delete='CASCADE')
+    
+    # Параметры алгоритма SM-2
+    repetitions = IntegerField(default=0)
+    ease_factor = FloatField(default=2.5)          # Фактор легкости (от 1.3 до 2.5+)
+    interval_days = IntegerField(default=0)        
+    next_review_date = DateField(default=datetime.date.today)
+    
+    class Meta:
+        primary_key = CompositeKey('user', 'card')
+        table_name = 'card_progress'

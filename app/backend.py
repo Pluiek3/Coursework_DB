@@ -1,6 +1,7 @@
 from PySide6.QtCore import QObject, Signal, Property, Slot
 from app.database.db import db
-from app.database.models import Dictionary, Language, Module, Card, ModuleCard, Tag, CardTag
+from datetime import date, timedelta
+from app.database.models import Dictionary, Language, Module, Card, ModuleCard, Tag, CardTag, CardProgress
 
 class Backend(QObject):
     dataChanged = Signal()
@@ -11,6 +12,7 @@ class Backend(QObject):
         self._dictionaries = []
         self._dictionary_modules = []
         self._module_cards = []
+        self._srs_cards = []
         
         self._current_dict_name = ""
         self._current_dict_id = -1
@@ -27,12 +29,9 @@ class Backend(QObject):
     def load_dictionaries(self):
         try:
             self._dictionaries = []
-            
-            # все словари
             query = Dictionary.select()
             
             for d in query:
-                # модули для каждого словаря
                 modules_query = Module.select().where(Module.dictionary == d.id)
                 modules_list = [{"id": m.id, "name": m.name} for m in modules_query]
                 
@@ -155,3 +154,77 @@ class Backend(QObject):
             self.load_module_cards()
         except Exception as e:
             print(f"Ошибка deleteCard: {e}")
+
+    # Логика SRS
+    @Property(list, notify=dataChanged)
+    def srsCards(self):
+        return self._srs_cards
+
+    @Property(int, notify=dataChanged)
+    def dueCardsCount(self):
+        user_id = 1
+        try:
+            return (CardProgress
+                    .select()
+                    .where(
+                        (CardProgress.user == user_id) & 
+                        (CardProgress.next_review_date <= date.today())
+                    ).count())
+        except Exception as e:
+            print(f"Ошибка dueCardsCount: {e}")
+            return 0
+
+    @Slot()
+    def load_srs_stats(self):
+        self.dataChanged.emit()
+
+    @Slot()
+    def load_cards_for_review(self):
+        user_id = 1
+        try:
+            query = (Card
+                     .select()
+                     .join(CardProgress)
+                     .where(
+                         (CardProgress.user == user_id) & 
+                         (CardProgress.next_review_date <= date.today())
+                     ))
+            
+            self._srs_cards = [
+                {"id": c.id, "term": c.term, "translation": c.translation} 
+                for c in query
+            ]
+            self.dataChanged.emit()
+        except Exception as e:
+            print(f"Ошибка load_cards_for_review: {e}")
+
+    @Slot(int, bool)
+    def processReview(self, card_id, is_correct):
+        user_id = 1 
+        try:
+            progress, created = CardProgress.get_or_create(
+                user=user_id, 
+                card=card_id
+            )
+            
+            if is_correct:
+                progress.repetitions += 1
+                if progress.repetitions == 1:
+                    progress.interval_days = 1
+                elif progress.repetitions == 2:
+                    progress.interval_days = 6
+                else:
+                    progress.ease_factor += 0.1 
+                    progress.interval_days = int(progress.interval_days * progress.ease_factor)
+            else:
+                progress.repetitions = 0
+                progress.interval_days = 1
+                progress.ease_factor = max(1.3, progress.ease_factor - 0.2)
+            
+            progress.next_review_date = date.today() + timedelta(days=progress.interval_days)
+            progress.save()
+            
+            print(f"Карточка {card_id}: следующий повтор через {progress.interval_days} дн.")
+            
+        except Exception as e:
+            print(f"Ошибка processReview: {e}")

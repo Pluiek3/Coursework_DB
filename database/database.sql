@@ -43,7 +43,7 @@ CREATE TABLE card (
 
 CREATE TABLE tag (
     id SERIAL PRIMARY KEY,
-    name VARCHAR(100) NOT NULL
+    name VARCHAR(100) UNIQUE NOT NULL
 );
 
 CREATE TABLE card_tag (
@@ -108,3 +108,5 @@ INSERT INTO card (dictionary_id, term, translation) VALUES
 
 INSERT INTO module_card (module_id, card_id) VALUES
 (1, 1), (1, 2), (1, 3), (1, 4);
+
+ALTER TABLE tag ADD CONSTRAINT unique_tag_name UNIQUE (name);

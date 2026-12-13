@@ -100,10 +100,7 @@ class Backend(QObject):
                     "term": c.term, 
                     "translation": c.translation,
                     "tags": tags_str
-                })
-            
-            # УДАЛИТЕ ЭТУ СТРОКУ:
-            # self._module_cards = [] 
+                }) 
             
             self.dataChanged.emit()
         except Exception as e:
@@ -113,6 +110,14 @@ class Backend(QObject):
     def selectModule(self, module_id, module_name):
         self._current_module_id = module_id
         self._current_module_name = module_name
+        
+        try:
+            module = Module.get_by_id(module_id)
+            self._current_dict_id = module.dictionary.id
+            self._current_dict_name = module.dictionary.name
+        except Exception as e:
+            print(f"Ошибка при получении словаря модуля: {e}")
+            
         self.load_module_cards()
 
     def load_module_cards(self):

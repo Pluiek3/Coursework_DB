@@ -76,76 +76,85 @@ Rectangle {
             }
         }
 
-        ListView {
+	GridView {
             Layout.fillWidth: true
             Layout.fillHeight: true
             clip: true
-            spacing: 10
+            cellWidth: width / 2
+            cellHeight: 100
+            
             model: backend.moduleCards
 
-            delegate: Rectangle {
-                width: ListView.view.width
-                height: 80
-                radius: 8
-                color: "#FFFFFF"
-                border.color: "#E2E8F0"
+            delegate: Item {
+                width: GridView.view.cellWidth
+                height: GridView.view.cellHeight
 
-                RowLayout {
+                Rectangle {
                     anchors.fill: parent
-                    anchors.margins: 15
-                    spacing: 15
+                    anchors.margins: 5
+                    radius: 8
+                    color: "#FFFFFF"
+                    border.color: "#E2E8F0"
 
-                    // Левая часть: текст и теги
-                    ColumnLayout {
-                        Layout.fillWidth: true
-                        Layout.alignment: Qt.AlignVCenter
-                        spacing: 5
-
-                        RowLayout {
-                            Text { 
-                                text: modelData.term; 
-                                font.pixelSize: 20; font.bold: true; color: "#2E3856" 
-                            }
-                            Rectangle {
-                                visible: modelData.tags !== ""
-                                color: "#E2F0D9"; radius: 4
-                                width: tagText.implicitWidth + 10; height: 20
+                    RowLayout {
+                        anchors.fill: parent
+                        anchors.margins: 15
+                        spacing: 10
+                        
+                        ColumnLayout {
+                            Layout.fillWidth: true
+                            spacing: 5
+                            
+                            RowLayout {
+                                Layout.fillWidth: true
                                 Text { 
-                                    id: tagText; anchors.centerIn: parent; 
-                                    text: modelData.tags; color: "#2E7D32"; font.pixelSize: 10 
+                                    text: modelData.term; 
+                                    font.pixelSize: 18; font.bold: true; color: "#2E3856" 
+                                    elide: Text.ElideRight
+                                    Layout.fillWidth: true
+                                }
+                                Rectangle {
+                                    visible: modelData.tags !== ""
+                                    color: "#E2F0D9"; radius: 4
+                                    width: tagText.implicitWidth + 10; height: 20
+                                    Text { 
+                                        id: tagText; anchors.centerIn: parent; 
+                                        text: modelData.tags; color: "#2E7D32"; font.pixelSize: 10 
+                                    }
                                 }
                             }
-                            Item { Layout.fillWidth: true }
-                        }
-                        Text { 
-                            text: modelData.translation; 
-                            font.pixelSize: 18; color: "#3EB489" 
-                        }
-                    }
-
-                    // Правая часть: Кнопки
-                    RowLayout {
-                        Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
-                        spacing: 5
-
-                        Button {
-                            text: "✎"
-                            flat: true
-                            font.pixelSize: 18
-                            onClicked: {
-                                cardDialog.isEditMode = true
-                                cardDialog.cardId = modelData.id
-                                cardDialog.termField = modelData.term
-                                cardDialog.transField = modelData.translation
-                                cardDialog.tagField = modelData.tags
-                                cardDialog.open()
+                            
+                            Text {
+                                text: modelData.translation
+                                font.pixelSize: 16; color: "#3EB489"
+                                Layout.fillWidth: true
+                                elide: Text.ElideRight
                             }
                         }
-                        Button {
-                            text: "🗑"
-                            flat: true
-                            font.pixelSize: 18
-                            onClicked: backend.deleteCard(modelData.id)
+
+                        RowLayout {
+                            Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
+                            spacing: 5
+
+                            Button {
+                                text: "✎"
+                                flat: true
+                                font.pixelSize: 16
+                                onClicked: {
+                                    cardDialog.isEditMode = true
+                                    cardDialog.cardId = modelData.id
+                                    cardDialog.termField = modelData.term
+                                    cardDialog.transField = modelData.translation
+                                    cardDialog.tagField = modelData.tags
+                                    cardDialog.open()
+                                }
+                            }
+                            Button {
+                                text: "🗑"
+                                flat: true
+                                font.pixelSize: 16
+                                onClicked: backend.deleteCard(modelData.id)
+                            }
                         }
                     }
                 }

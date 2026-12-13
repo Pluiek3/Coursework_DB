@@ -9,7 +9,7 @@ Rectangle {
     
     signal goBackToModules()
 
-    property string mode: "direct" // "direct" или "back"
+    property string mode: "direct"
     property int currentIndex: 0
     property bool isAnswered: false
     property bool isCorrect: false
@@ -17,7 +17,6 @@ Rectangle {
     property int correctCount: 0
     property int incorrectCount: 0
 
-    // Локальный массив для перемешивания
     property var cards: []
     property var currentCard: (cards && cards.length > currentIndex) ? cards[currentIndex] : null
 
@@ -84,7 +83,7 @@ Rectangle {
             Layout.alignment: Qt.AlignHCenter
         }
 
-        // Карточка с заданием
+        // Карточка
         Rectangle {
             visible: currentCard !== null
             Layout.preferredWidth: 600
@@ -99,7 +98,7 @@ Rectangle {
                 spacing: 10
                 
                 Text {
-                    text: mode === "direct" ? currentCard?.term : currentCard?.translation
+                    text: mode === "direct" ? (currentCard?.term || "") : (currentCard?.translation || "")
                     font.pixelSize: 32; font.bold: true; color: "#2E3856"
                     anchors.horizontalCenter: parent.horizontalCenter
                 }
@@ -111,16 +110,16 @@ Rectangle {
             }
         }
 
-        // Поле ввода и кнопка проверки (ТЕПЕРЬ В КОЛОНКУ)
+        // Ввод и проверка
         ColumnLayout {
             visible: currentCard !== null && !isAnswered
             Layout.preferredWidth: 600
             Layout.alignment: Qt.AlignHCenter
-            spacing: 15 // Отступ между полем и кнопкой
+            spacing: 15
 
             TextField {
                 id: answerInput
-                Layout.fillWidth: true // Поле занимает всю ширину колонки (600px)
+                Layout.fillWidth: true
                 height: 50
                 placeholderText: "Ваш ответ..."
                 font.pixelSize: 18
@@ -131,8 +130,8 @@ Rectangle {
 
             Button {
                 text: "Проверить"
-                Layout.alignment: Qt.AlignHCenter // Выравнивание кнопки по центру
-                Layout.preferredWidth: 250 // Ширина кнопки
+                Layout.alignment: Qt.AlignHCenter
+                Layout.preferredWidth: 250
                 height: 50
                 padding: 15
                 background: Rectangle { color: "#3EB489"; radius: 8 }
@@ -144,16 +143,16 @@ Rectangle {
             }
         }
 
-        // Результат проверки
+        // Результат
         Text {
             visible: isAnswered
-            text: isCorrect ? "Правильно! 🎉" : "Ошибка. Правильный ответ: " + (mode === "direct" ? currentCard?.translation : currentCard?.term)
+            text: isCorrect ? "Правильно! 🎉" : "Ошибка. Правильный ответ: " + (mode === "direct" ? (currentCard?.translation || "") : (currentCard?.term || ""))
             color: isCorrect ? "#2E7D32" : "#D32F2F"
             font.pixelSize: 18; font.bold: true
             Layout.alignment: Qt.AlignHCenter
         }
 
-        // Кнопка Далее / Завершить
+        // Кнопка Далее
         Button {
             visible: isAnswered
             text: currentIndex < cards.length - 1 ? "Следующее слово" : "Показать статистику"

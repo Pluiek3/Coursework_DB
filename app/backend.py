@@ -12,6 +12,7 @@ class Backend(QObject):
         self._dictionaries = []
         self._dictionary_modules = []
         self._module_cards = []
+        self._dictionary_cards = []
         self._srs_cards = []
         
         self._current_dict_name = ""
@@ -19,12 +20,18 @@ class Backend(QObject):
         self._current_module_name = ""
         self._current_module_id = -1
         
-        db.connect(reuse_if_open=True)
-        self.load_dictionaries()
+        try:
+            db.connect(reuse_if_open=True)
+            self.load_dictionaries()
+        except Exception as e:
+            print(f"КРИТИЧЕСКАЯ ОШИБКА ПРИ ЗАПУСКЕ БД: {e}")
         
     def __del__(self):
-        if not db.is_closed():
-            db.close()
+        try:
+            if not db.is_closed():
+                db.close()
+        except:
+            pass
 
     def load_dictionaries(self):
         try:
@@ -49,6 +56,10 @@ class Backend(QObject):
     def dictionaries(self): 
         return self._dictionaries
 
+    @Property(int, notify=dataChanged)
+    def currentDictionaryId(self):
+        return self._current_dict_id
+
     @Property(str, notify=dataChanged)
     def currentDictionaryName(self): 
         return self._current_dict_name
@@ -65,6 +76,10 @@ class Backend(QObject):
     def moduleCards(self): 
         return self._module_cards
 
+    @Property(list, notify=dataChanged)
+    def dictionaryCards(self):
+        return self._dictionary_cards
+
     @Slot(int)
     def selectDictionary(self, dict_id):
         try:
@@ -74,6 +89,18 @@ class Backend(QObject):
             
             modules_query = Module.select().where(Module.dictionary == dict_id)
             self._dictionary_modules = [{"id": m.id, "name": m.name} for m in modules_query]
+            
+            cards_query = Card.select().where(Card.dictionary == dict_id)
+            self._dictionary_cards = []
+            for c in cards_query:
+                tags_query = Tag.select().join(CardTag).where(CardTag.card == c.id)
+                tags_str = ", ".join([t.name for t in tags_query])
+                self._dictionary_cards.append({
+                    "id": c.id, 
+                    "term": c.term, 
+                    "translation": c.translation,
+                    "tags": tags_str
+                })
             
             self._module_cards = []
             self.dataChanged.emit()
@@ -144,6 +171,7 @@ class Backend(QObject):
                     CardTag.create(card=card_id, tag=tag.id)
             
             self.load_module_cards()
+            self.selectDictionary(self._current_dict_id)
         except Exception as e:
             print(f"Ошибка updateCard: {e}")
 
@@ -152,10 +180,24 @@ class Backend(QObject):
         try:
             Card.delete_by_id(card_id)
             self.load_module_cards()
+            self.selectDictionary(self._current_dict_id)
         except Exception as e:
             print(f"Ошибка deleteCard: {e}")
 
-    # Логика SRS
+    @Slot()
+    def prepareDictionaryExercise(self):
+        try:
+            dict_id = self._current_dict_id
+            cards_query = Card.select().where(Card.dictionary == dict_id)
+            self._module_cards = [
+                {"id": c.id, "term": c.term, "translation": c.translation, "tags": ""} 
+                for c in cards_query
+            ]
+            self._current_module_name = "Словарь: " + self._current_dict_name
+            self.dataChanged.emit()
+        except Exception as e:
+            print(f"Ошибка prepareDictionaryExercise: {e}")
+
     @Property(list, notify=dataChanged)
     def srsCards(self):
         return self._srs_cards
@@ -171,7 +213,7 @@ class Backend(QObject):
                         (CardProgress.next_review_date <= date.today())
                     ).count())
         except Exception as e:
-            print(f"Ошибка dueCardsCount: {e}")
+            print(f"Ошибка dueCardsCount (возможно, нет таблицы card_progress): {e}")
             return 0
 
     @Slot()
@@ -223,8 +265,6 @@ class Backend(QObject):
             
             progress.next_review_date = date.today() + timedelta(days=progress.interval_days)
             progress.save()
-            
-            print(f"Карточка {card_id}: следующий повтор через {progress.interval_days} дн.")
             
         except Exception as e:
             print(f"Ошибка processReview: {e}")

@@ -57,6 +57,11 @@ ApplicationWindow {
                 backend.selectModule(moduleId, moduleName)
                 mainStack.replace(moduleViewComp)
             }
+            onExerciseRequested: (mode) => {
+                if (mode === "direct") mainStack.replace(exerciseDirectComp)
+                else if (mode === "back") mainStack.replace(exerciseBackComp)
+                else if (mode === "match") mainStack.replace(matchingViewComp)
+            }
         } 
     }
     

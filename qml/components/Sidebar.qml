@@ -153,5 +153,49 @@ Rectangle {
         }
 
         Item { Layout.fillHeight: true }
+        
+        Rectangle {
+            Layout.fillWidth: true
+            height: 1
+            color: "#E2E8F0"
+            Layout.bottomMargin: 10
+        }
+
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: 10
+            
+            Rectangle {
+                width: 36; height: 36; radius: 18
+                color: "#3EB489"
+                Text {
+                    anchors.centerIn: parent
+                    text: backend.currentUserName ? backend.currentUserName.charAt(0).toUpperCase() : "?"
+                    color: "white"; font.bold: true; font.pixelSize: 18
+                }
+            }
+            
+            ColumnLayout {
+                spacing: 0
+                Layout.fillWidth: true
+                Text { 
+                    text: backend.currentUserName
+                    font.pixelSize: 14; font.bold: true; color: "#2E3856" 
+                    elide: Text.ElideRight
+                }
+                Text { 
+                    font.pixelSize: 12; color: "#718096" 
+                }
+            }
+
+            Button {
+                text: "Выйти"
+                flat: true
+                font.pixelSize: 16
+                onClicked: backend.logout()
+                ToolTip.visible: hovered
+                ToolTip.text: "Выйти"
+            }
+        }
     }
 }

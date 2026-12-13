@@ -102,7 +102,9 @@ class Backend(QObject):
                     "tags": tags_str
                 })
             
-            self._module_cards = []
+            # УДАЛИТЕ ЭТУ СТРОКУ:
+            # self._module_cards = [] 
+            
             self.dataChanged.emit()
         except Exception as e:
             print(f"Ошибка selectDictionary: {e}")

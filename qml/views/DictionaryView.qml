@@ -171,7 +171,6 @@ Rectangle {
                                 font.pixelSize: 16
                                 onClicked: {
                                     backend.deleteCard(modelData.id)
-                                    backend.selectDictionary(backend.currentDictionaryId)
                                 }
                             }
                         }
@@ -186,10 +185,8 @@ Rectangle {
         onAccepted: {
             if (isEditMode) {
                 backend.updateCard(cardId, termField, transField, tagField)
-                backend.selectDictionary(backend.currentDictionaryId)
             } else {
                 backend.createCard(termField, transField, tagField)
-                backend.selectDictionary(backend.currentDictionaryId)
             }
         }
     }

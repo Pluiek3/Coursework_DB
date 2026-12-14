@@ -12,9 +12,9 @@ class Language(BaseModel):
 class AppUser(BaseModel):
     name = CharField(max_length=100, unique=True)
     password = CharField(max_length=255)
-    
+
     class Meta:
-        table_name = 'app_user' # Явно указываем имя таблицы
+        table_name = 'app_user'
 
 class Progress(BaseModel):
     user = ForeignKeyField(AppUser, backref='progress', unique=True, on_delete='CASCADE')
@@ -40,18 +40,18 @@ class Tag(BaseModel):
 class CardTag(BaseModel):
     card = ForeignKeyField(Card, on_delete='CASCADE')
     tag = ForeignKeyField(Tag, on_delete='CASCADE')
-    
+
     class Meta:
         primary_key = CompositeKey('card', 'tag')
-        table_name = 'card_tag' # Явно указываем имя таблицы
+        table_name = 'card_tag'
 
 class ModuleCard(BaseModel):
     module = ForeignKeyField(Module, on_delete='CASCADE')
     card = ForeignKeyField(Card, on_delete='CASCADE')
-    
+
     class Meta:
         primary_key = CompositeKey('module', 'card')
-        table_name = 'module_card' # Явно указываем имя таблицы
+        table_name = 'module_card'
 
 class Task(BaseModel):
     module = ForeignKeyField(Module, backref='tasks', on_delete='CASCADE')
@@ -65,13 +65,43 @@ class Result(BaseModel):
 class CardProgress(BaseModel):
     user = ForeignKeyField(AppUser, backref='card_progress', on_delete='CASCADE')
     card = ForeignKeyField(Card, backref='user_progress', on_delete='CASCADE')
-    
-    # Параметры алгоритма SM-2
     repetitions = IntegerField(default=0)
-    ease_factor = FloatField(default=2.5)          # Фактор легкости (от 1.3 до 2.5+)
-    interval_days = IntegerField(default=0)        
+    ease_factor = FloatField(default=2.5)
+    interval_days = IntegerField(default=0)
     next_review_date = DateField(default=datetime.date.today)
-    
+
     class Meta:
         primary_key = CompositeKey('user', 'card')
         table_name = 'card_progress'
+
+class StudySession(BaseModel):
+    user = ForeignKeyField(AppUser, backref='study_sessions', on_delete='CASCADE')
+    module = ForeignKeyField(Module, backref='study_sessions', null=True, on_delete='SET NULL')
+    dictionary = ForeignKeyField(Dictionary, backref='study_sessions', null=True, on_delete='SET NULL')
+    mode = CharField(max_length=50)
+    started_at = DateTimeField(default=datetime.datetime.now)
+    finished_at = DateTimeField(null=True)
+    cards_studied = IntegerField(default=0, constraints=[Check('cards_studied >= 0')])
+    correct_count = IntegerField(default=0, constraints=[Check('correct_count >= 0')])
+    errors_count = IntegerField(default=0, constraints=[Check('errors_count >= 0')])
+    duration_sec = IntegerField(default=0, constraints=[Check('duration_sec >= 0')])
+
+    class Meta:
+        table_name = 'study_session'
+
+class DictionaryProgress(BaseModel):
+    user = ForeignKeyField(AppUser, backref='dictionary_progress', on_delete='CASCADE')
+    dictionary = ForeignKeyField(Dictionary, backref='user_progress', on_delete='CASCADE')
+    learned_count = IntegerField(default=0, constraints=[Check('learned_count >= 0')])
+    mastered_count = IntegerField(default=0, constraints=[Check('mastered_count >= 0')])
+    completion_percent = FloatField(
+        default=0.0,
+        constraints=[Check('completion_percent >= 0 AND completion_percent <= 100')]
+    )
+    last_studied_at = DateTimeField(null=True)
+
+    class Meta:
+        table_name = 'dictionary_progress'
+        indexes = (
+            (('user', 'dictionary'), True),
+        )

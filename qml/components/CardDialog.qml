@@ -7,12 +7,12 @@ Dialog {
     parent: Overlay.overlay
     anchors.centerIn: Overlay.overlay
     modal: true
-    
-    width: 512 
-    height: 330 
 
-    title: isEditMode ? "Редактировать карточку" : "Новая карточка"
-    standardButtons: Dialog.Ok | Dialog.Cancel
+    width: 540
+    height: 520
+    padding: 0
+    clip: true
+    standardButtons: Dialog.NoButton
 
     property bool isEditMode: false
     property int cardId: -1
@@ -20,10 +20,9 @@ Dialog {
     property alias transField: transInput.text
     property alias tagField: tagInput.text
 
-    // Фон
     background: Rectangle {
         color: "#FFFFFF"
-        radius: 16 
+        radius: 16
         border.color: "#E2E8F0"
         border.width: 1
     }
@@ -31,17 +30,15 @@ Dialog {
     header: Item {
         height: 60
         width: parent.width
-        
+
         Text {
-            anchors.fill: parent
-            text: root.title
+            text: root.isEditMode ? "Редактировать карточку" : "Новая карточка"
             font.pixelSize: 22
             font.bold: true
             color: "#2E3856"
-            horizontalAlignment: Text.AlignHCenter
-            verticalAlignment: Text.AlignVCenter
+            anchors.centerIn: parent
         }
-        
+
         Rectangle {
             width: parent.width
             height: 1
@@ -50,55 +47,139 @@ Dialog {
         }
     }
 
-    // Контент
-    contentItem: ColumnLayout {
-        spacing: 20
-        Layout.margins: 25
+    contentItem: Item {
+        ColumnLayout {
+            anchors.fill: parent
+            anchors.topMargin: 20
+            anchors.bottomMargin: 25
+            anchors.leftMargin: 40
+            anchors.rightMargin: 40
+            spacing: 10
 
-        TextField { 
-            id: termInput
-            placeholderText: "Термин (слово)"
-            Layout.preferredWidth: 500 
-            Layout.preferredHeight: 50
-            padding: 14
-            font.pixelSize: 16
-            background: Rectangle { 
-                color: "#F8F9FA"; radius: 8; border.color: "#E2E8F0" 
+            Text {
+                text: "Термин (слово):"
+                font.pixelSize: 14
+                color: "#718096"
+            }
+
+            TextField {
+                id: termInput
+                placeholderText: "Например, Jablko"
+                Layout.preferredWidth: 460
+                Layout.preferredHeight: 46
+                Layout.alignment: Qt.AlignHCenter
+                padding: 12
+                font.pixelSize: 16
+                background: Rectangle {
+                    color: "#F8F9FA"
+                    radius: 8
+                    border.color: "#E2E8F0"
+                }
+                onAccepted: transInput.forceActiveFocus()
+            }
+
+            Text {
+                text: "Перевод:"
+                font.pixelSize: 14
+                color: "#718096"
+                Layout.topMargin: 4
+            }
+
+            TextField {
+                id: transInput
+                placeholderText: "Например, Яблоко"
+                Layout.preferredWidth: 460
+                Layout.preferredHeight: 46
+                Layout.alignment: Qt.AlignHCenter
+                padding: 12
+                font.pixelSize: 16
+                background: Rectangle {
+                    color: "#F8F9FA"
+                    radius: 8
+                    border.color: "#E2E8F0"
+                }
+                onAccepted: tagInput.forceActiveFocus()
+            }
+
+            Text {
+                text: "Тег (необязательно):"
+                font.pixelSize: 14
+                color: "#718096"
+                Layout.topMargin: 4
+            }
+
+            TextField {
+                id: tagInput
+                placeholderText: "Например, Фрукты"
+                Layout.preferredWidth: 460
+                Layout.preferredHeight: 46
+                Layout.alignment: Qt.AlignHCenter
+                padding: 12
+                font.pixelSize: 16
+                background: Rectangle {
+                    color: "#F8F9FA"
+                    radius: 8
+                    border.color: "#E2E8F0"
+                }
+                onAccepted: saveBtn.clicked()
+            }
+
+            Item { Layout.fillHeight: true }
+
+            RowLayout {
+                Layout.alignment: Qt.AlignHCenter
+                spacing: 20
+
+                Button {
+                    text: "Отмена"
+                    Layout.preferredWidth: 150
+                    Layout.preferredHeight: 44
+                    background: Rectangle { color: "#E2E8F0"; radius: 8 }
+                    contentItem: Text {
+                        text: parent.text
+                        color: "#2E3856"
+                        font.bold: true
+                        font.pixelSize: 15
+                        horizontalAlignment: Text.AlignHCenter
+                        verticalAlignment: Text.AlignVCenter
+                    }
+                    onClicked: root.close()
+                }
+
+                Button {
+                    id: saveBtn
+                    text: root.isEditMode ? "Сохранить" : "Создать"
+                    Layout.preferredWidth: 150
+                    Layout.preferredHeight: 44
+                    background: Rectangle { color: "#3EB489"; radius: 8 }
+                    contentItem: Text {
+                        text: parent.text
+                        color: "white"
+                        font.bold: true
+                        font.pixelSize: 15
+                        horizontalAlignment: Text.AlignHCenter
+                        verticalAlignment: Text.AlignVCenter
+                    }
+                    onClicked: {
+                        let term = termInput.text.trim()
+                        let trans = transInput.text.trim()
+                        let tag = tagInput.text.trim()
+
+                        if (term === "" || trans === "") return
+
+                        if (root.isEditMode && root.cardId > 0) {
+                            backend.updateCard(root.cardId, term, trans, tag)
+                        } else {
+                            backend.createCard(term, trans, tag)
+                        }
+                        root.close()
+                    }
+                }
             }
         }
-        
-        TextField { 
-            id: transInput
-            placeholderText: "Перевод"
-            Layout.preferredWidth: 500 
-            Layout.preferredHeight: 50
-            padding: 14
-            font.pixelSize: 16
-            background: Rectangle { 
-                color: "#F8F9FA"; radius: 8; border.color: "#E2E8F0" 
-            }
-        }
-        
-        TextField { 
-            id: tagInput
-            placeholderText: "Тег (необязательно)"
-            Layout.preferredWidth: 500 
-            Layout.preferredHeight: 50
-            padding: 14
-            font.pixelSize: 16
-            background: Rectangle { 
-                color: "#F8F9FA"; radius: 8; border.color: "#E2E8F0" 
-            }
-        }
-        
-        Item { Layout.fillHeight: true } 
     }
 
-    onAccepted: {
-        if (isEditMode) {
-            backend.updateCard(cardId, termInput.text, transInput.text, tagInput.text)
-        } else {
-            backend.createCard(termInput.text, transInput.text, tagInput.text)
-        }
+    onOpened: {
+        termInput.forceActiveFocus()
     }
 }

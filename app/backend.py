@@ -13,32 +13,34 @@ class Backend(QObject):
 
     def __init__(self):
         super().__init__()
-        
+
         self._dictionaries = []
+        self._languages = []
         self._dictionary_modules = []
         self._module_cards = []
         self._dictionary_cards = []
         self._srs_cards = []
         self._dictionary_progress = []
         self._study_sessions = []
-        
+
         self._current_dict_name = ""
         self._current_dict_id = -1
         self._current_module_name = ""
         self._current_module_id = -1
-        
+
         self._current_user_id = -1
         self._current_user_name = ""
         self._is_logged_in = False
         self._auth_error = ""
-        
+
         self.auth_service = AuthService(self)
         self.dict_service = DictionaryService(self)
         self.srs_service = SrsService(self)
         self.study_service = StudyService(self)
-        
+
         try:
             db.connect(reuse_if_open=True)
+            self.dict_service.load_languages()
         except Exception as e:
             print(f"КРИТИЧЕСКАЯ ОШИБКА ПРИ ЗАПУСКЕ БД: {e}")
 
@@ -59,6 +61,9 @@ class Backend(QObject):
     def authError(self): return self._auth_error
 
     @Property(list, notify=dataChanged)
+    def languages(self): return self._languages
+
+    @Property(list, notify=dataChanged)
     def dictionaries(self): return self._dictionaries
 
     @Property(int, notify=dataChanged)
@@ -72,6 +77,9 @@ class Backend(QObject):
 
     @Property(str, notify=dataChanged)
     def currentModuleName(self): return self._current_module_name
+
+    @Property(int, notify=dataChanged)
+    def currentModuleId(self): return self._current_module_id
 
     @Property(list, notify=dataChanged)
     def moduleCards(self): return self._module_cards
@@ -100,8 +108,27 @@ class Backend(QObject):
     @Slot()
     def logout(self): self.auth_service.logout()
 
+    @Slot()
+    def loadLanguages(self): self.dict_service.load_languages()
+
     @Slot(int)
     def selectDictionary(self, dict_id): self.dict_service.select_dictionary(dict_id)
+
+    @Slot(str, str, str)
+    def createDictionary(self, name, src_name, tgt_name):
+        self.dict_service.create_dictionary(name, src_name, tgt_name)
+
+    @Slot(int)
+    def deleteDictionary(self, dict_id):
+        self.dict_service.delete_dictionary(dict_id)
+
+    @Slot(int, str)
+    def createModule(self, dict_id, name):
+        self.dict_service.create_module(dict_id, name)
+
+    @Slot(int)
+    def deleteModule(self, module_id):
+        self.dict_service.delete_module(module_id)
 
     @Slot(int, str)
     def selectModule(self, m_id, m_name): self.dict_service.select_module(m_id, m_name)

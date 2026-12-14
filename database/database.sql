@@ -77,6 +77,38 @@ CREATE TABLE result (
     errors_count INT DEFAULT 0
 );
 
+CREATE TABLE study_session (
+    id SERIAL PRIMARY KEY,
+    user_id INT NOT NULL REFERENCES app_user(id) ON DELETE CASCADE,
+    module_id INT REFERENCES module(id) ON DELETE SET NULL,
+    dictionary_id INT REFERENCES dictionary(id) ON DELETE SET NULL,
+    mode VARCHAR(50) NOT NULL,
+    started_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    finished_at TIMESTAMP,
+    cards_studied INT NOT NULL DEFAULT 0 CHECK (cards_studied >= 0),
+    correct_count INT NOT NULL DEFAULT 0 CHECK (correct_count >= 0),
+    errors_count INT NOT NULL DEFAULT 0 CHECK (errors_count >= 0),
+    duration_sec INT NOT NULL DEFAULT 0 CHECK (duration_sec >= 0)
+);
+
+CREATE INDEX idx_study_session_user ON study_session(user_id);
+CREATE INDEX idx_study_session_started ON study_session(started_at);
+
+CREATE TABLE dictionary_progress (
+    id SERIAL PRIMARY KEY,
+    user_id INT NOT NULL REFERENCES app_user(id) ON DELETE CASCADE,
+    dictionary_id INT NOT NULL REFERENCES dictionary(id) ON DELETE CASCADE,
+    learned_count INT NOT NULL DEFAULT 0 CHECK (learned_count >= 0),
+    mastered_count INT NOT NULL DEFAULT 0 CHECK (mastered_count >= 0),
+    completion_percent REAL NOT NULL DEFAULT 0.0
+        CHECK (completion_percent >= 0 AND completion_percent <= 100),
+    last_studied_at TIMESTAMP,
+    UNIQUE (user_id, dictionary_id)
+);
+
+CREATE INDEX idx_dict_progress_user ON dictionary_progress(user_id);
+CREATE INDEX idx_dict_progress_dict ON dictionary_progress(dictionary_id);
+
 CREATE INDEX idx_dict_langs ON dictionary(source_language_id, target_language_id);
 CREATE INDEX idx_card_dict ON card(dictionary_id);
 CREATE INDEX idx_module_dict ON module(dictionary_id);

@@ -4,6 +4,8 @@ from app.database.db import db
 from app.services.auth import AuthService
 from app.services.dictionary import DictionaryService
 from app.services.srs import SrsService
+from app.services.study import StudyService
+
 
 class Backend(QObject):
     dataChanged = Signal()
@@ -12,12 +14,13 @@ class Backend(QObject):
     def __init__(self):
         super().__init__()
         
-        # Инициализация состояний
         self._dictionaries = []
         self._dictionary_modules = []
         self._module_cards = []
         self._dictionary_cards = []
         self._srs_cards = []
+        self._dictionary_progress = []
+        self._study_sessions = []
         
         self._current_dict_name = ""
         self._current_dict_id = -1
@@ -29,27 +32,31 @@ class Backend(QObject):
         self._is_logged_in = False
         self._auth_error = ""
         
-        # Инициализация сервисов
         self.auth_service = AuthService(self)
         self.dict_service = DictionaryService(self)
         self.srs_service = SrsService(self)
+        self.study_service = StudyService(self)
         
         try:
             db.connect(reuse_if_open=True)
         except Exception as e:
-            print(f"Ошибка при загрузке БД: {e}")
+            print(f"КРИТИЧЕСКАЯ ОШИБКА ПРИ ЗАПУСКЕ БД: {e}")
 
     def __del__(self):
         try:
-            if not db.is_closed(): db.close()
-        except: pass
+            if not db.is_closed():
+                db.close()
+        except:
+            pass
 
-    
     @Property(bool, notify=authChanged)
     def isLoggedIn(self): return self._is_logged_in
 
     @Property(str, notify=authChanged)
     def currentUserName(self): return self._current_user_name
+
+    @Property(str, notify=authChanged)
+    def authError(self): return self._auth_error
 
     @Property(list, notify=dataChanged)
     def dictionaries(self): return self._dictionaries
@@ -78,9 +85,11 @@ class Backend(QObject):
     @Property(int, notify=dataChanged)
     def dueCardsCount(self): return self.srs_service.get_due_cards_count()
 
-    @Property(str, notify=authChanged)
-    def authError(self): return self._auth_error
+    @Property(list, notify=dataChanged)
+    def dictionaryProgress(self): return self._dictionary_progress
 
+    @Property(list, notify=dataChanged)
+    def studySessions(self): return self._study_sessions
 
     @Slot(str, str)
     def login(self, u, p): self.auth_service.login(u, p)
@@ -114,6 +123,22 @@ class Backend(QObject):
 
     @Slot(int, bool)
     def processReview(self, c_id, is_corr): self.srs_service.process_review(c_id, is_corr)
-    
+
     @Slot()
     def load_srs_stats(self): self.dataChanged.emit()
+
+    @Slot(str, result=int)
+    def startStudySession(self, mode):
+        return self.study_service.start_session(mode)
+
+    @Slot(int, int, int, int, int)
+    def finishStudySession(self, session_id, cards_studied, correct_count, errors_count, duration_sec):
+        self.study_service.finish_session(
+            session_id, cards_studied, correct_count, errors_count, duration_sec
+        )
+
+    @Slot()
+    def loadProfileStats(self):
+        self._dictionary_progress = self.study_service.get_dictionary_progress_list()
+        self._study_sessions = self.study_service.get_recent_sessions()
+        self.dataChanged.emit()

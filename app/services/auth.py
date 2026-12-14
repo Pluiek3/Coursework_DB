@@ -55,6 +55,8 @@ class AuthService:
         self.backend._module_cards = []
         self.backend._dictionary_cards = []
         self.backend._srs_cards = []
+        self.backend._dictionary_progress = []
+        self.backend._study_sessions = []
         
         self.backend.authChanged.emit()
         self.backend.dataChanged.emit()

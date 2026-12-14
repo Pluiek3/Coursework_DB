@@ -12,7 +12,7 @@ class Language(BaseModel):
 class AppUser(BaseModel):
     name = CharField(max_length=100, unique=True)
     password = CharField(max_length=255)
-    
+
     class Meta:
         table_name = 'app_user'
 
@@ -40,18 +40,18 @@ class Tag(BaseModel):
 class CardTag(BaseModel):
     card = ForeignKeyField(Card, on_delete='CASCADE')
     tag = ForeignKeyField(Tag, on_delete='CASCADE')
-    
+
     class Meta:
         primary_key = CompositeKey('card', 'tag')
-        table_name = 'card_tag' # Явно указываем имя таблицы
+        table_name = 'card_tag'
 
 class ModuleCard(BaseModel):
     module = ForeignKeyField(Module, on_delete='CASCADE')
     card = ForeignKeyField(Card, on_delete='CASCADE')
-    
+
     class Meta:
         primary_key = CompositeKey('module', 'card')
-        table_name = 'module_card' # Явно указываем имя таблицы
+        table_name = 'module_card'
 
 class Task(BaseModel):
     module = ForeignKeyField(Module, backref='tasks', on_delete='CASCADE')
@@ -65,13 +65,11 @@ class Result(BaseModel):
 class CardProgress(BaseModel):
     user = ForeignKeyField(AppUser, backref='card_progress', on_delete='CASCADE')
     card = ForeignKeyField(Card, backref='user_progress', on_delete='CASCADE')
-    
-    # Параметры алгоритма SM-2
     repetitions = IntegerField(default=0)
-    ease_factor = FloatField(default=2.5)          # Фактор легкости (от 1.3 до 2.5+)
-    interval_days = IntegerField(default=0)        
+    ease_factor = FloatField(default=2.5)
+    interval_days = IntegerField(default=0)
     next_review_date = DateField(default=datetime.date.today)
-    
+
     class Meta:
         primary_key = CompositeKey('user', 'card')
         table_name = 'card_progress'
@@ -90,7 +88,6 @@ class StudySession(BaseModel):
 
     class Meta:
         table_name = 'study_session'
-
 
 class DictionaryProgress(BaseModel):
     user = ForeignKeyField(AppUser, backref='dictionary_progress', on_delete='CASCADE')

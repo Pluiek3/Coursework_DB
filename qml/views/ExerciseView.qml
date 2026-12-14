@@ -20,12 +20,14 @@ Rectangle {
     property var cards: []
     property var currentCard: (cards && cards.length > currentIndex) ? cards[currentIndex] : null
 
-    Component.onCompleted: shuffleCards()
+    property int sessionId: -1
+    property var sessionStartTime: 0
 
-    Connections {
-        target: backend
-        function onDataChanged() {
-            root.shuffleCards()
+    Component.onCompleted: {
+        shuffleCards()
+        if (cards.length > 0) {
+            sessionId = backend.startStudySession(mode)
+            sessionStartTime = Date.now()
         }
     }
 
@@ -47,12 +49,19 @@ Rectangle {
         if (answerInput) answerInput.text = "";
     }
 
+    function finishSessionIfNeeded() {
+        if (sessionId === -1) return;
+        let studied = correctCount + incorrectCount;
+        let duration = Math.max(0, Math.round((Date.now() - sessionStartTime) / 1000));
+        backend.finishStudySession(sessionId, studied, correctCount, incorrectCount, duration);
+        sessionId = -1;
+    }
+
     ColumnLayout {
         anchors.fill: parent
         anchors.margins: 40
         spacing: 20
 
-        // Шапка
         RowLayout {
             Layout.fillWidth: true
             Text {
@@ -75,7 +84,6 @@ Rectangle {
 
         Item { Layout.fillHeight: true } 
 
-        // Сообщение, если нет карточек
         Text {
             visible: currentCard === null
             text: "Пожалуйста, выберите модуль с карточками в левом меню."
@@ -83,7 +91,6 @@ Rectangle {
             Layout.alignment: Qt.AlignHCenter
         }
 
-        // Карточка
         Rectangle {
             visible: currentCard !== null
             Layout.preferredWidth: 600
@@ -110,7 +117,6 @@ Rectangle {
             }
         }
 
-        // Ввод и проверка
         ColumnLayout {
             visible: currentCard !== null && !isAnswered
             Layout.preferredWidth: 600
@@ -143,16 +149,14 @@ Rectangle {
             }
         }
 
-        // Результат
         Text {
             visible: isAnswered
-            text: isCorrect ? "Правильно! 🎉" : "Ошибка. Правильный ответ: " + (mode === "direct" ? (currentCard?.translation || "") : (currentCard?.term || ""))
+            text: isCorrect ? "Правильно!" : "Ошибка. Правильный ответ: " + (mode === "direct" ? (currentCard?.translation || "") : (currentCard?.term || ""))
             color: isCorrect ? "#2E7D32" : "#D32F2F"
             font.pixelSize: 18; font.bold: true
             Layout.alignment: Qt.AlignHCenter
         }
 
-        // Кнопка Далее
         Button {
             visible: isAnswered
             text: currentIndex < cards.length - 1 ? "Следующее слово" : "Показать статистику"
@@ -187,6 +191,8 @@ Rectangle {
     }
 
     function showStats() {
+        finishSessionIfNeeded();
+
         let total = correctCount + incorrectCount;
         let percent = total === 0 ? 0 : Math.round((correctCount / total) * 100);
         

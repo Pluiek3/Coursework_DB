@@ -9,54 +9,73 @@ Rectangle {
 
     signal moduleClicked(int moduleId, string moduleName)
     signal exerciseRequested(string mode)
+    signal dictionaryDeleted()
 
     ColumnLayout {
         anchors.fill: parent
         anchors.margins: 40
         spacing: 20
 
-        // Шапка
+        // Шапка словаря
         RowLayout {
             Layout.fillWidth: true
-            
+            spacing: 12
+
             Text {
-                text: "Словарь: " + backend.currentDictionaryName
-                font.pixelSize: 36; font.bold: true; color: "#2E3856"
+                text: "" + backend.currentDictionaryName
+                font.pixelSize: 28
+                font.bold: true
+                color: "#2E3856"
                 Layout.fillWidth: true
+                Layout.minimumWidth: 0
+                elide: Text.ElideRight
+                maximumLineCount: 1
             }
 
-            // Кнопка Упражнения
+            Button {
+                text: "+ Модуль"
+                font.pixelSize: 14
+                padding: 8
+                Layout.preferredHeight: 40
+                background: Rectangle { color: "#3EB489"; radius: 8 }
+                contentItem: Text {
+                    text: parent.text; color: "white"; font.bold: true; font.pixelSize: 14
+                    horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter
+                }
+                onClicked: moduleDialog.open()
+            }
+
             Button {
                 text: "Упражнения"
-                font.pixelSize: 16
-                padding: 12
+                font.pixelSize: 14
+                padding: 8
+                Layout.preferredHeight: 40
                 background: Rectangle { color: "#4255FF"; radius: 8 }
-                contentItem: Text { 
-                    text: parent.text; color: "white"; font: parent.font; 
-                    horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter 
+                contentItem: Text {
+                    text: parent.text; color: "white"; font.bold: true; font.pixelSize: 14
+                    horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter
                 }
                 onClicked: dictExerciseMenu.open()
 
                 Menu {
                     id: dictExerciseMenu
                     y: parent.height
-                    
-                    MenuItem { 
-                        text: "Прямой перевод" 
+                    MenuItem {
+                        text: "Прямой перевод"
                         onTriggered: {
                             backend.prepareDictionaryExercise()
                             root.exerciseRequested("direct")
                         }
                     }
-                    MenuItem { 
-                        text: "Обратный перевод" 
+                    MenuItem {
+                        text: "Обратный перевод"
                         onTriggered: {
                             backend.prepareDictionaryExercise()
                             root.exerciseRequested("back")
                         }
                     }
-                    MenuItem { 
-                        text: "Сопоставление" 
+                    MenuItem {
+                        text: "Сопоставление"
                         onTriggered: {
                             backend.prepareDictionaryExercise()
                             root.exerciseRequested("match")
@@ -64,10 +83,30 @@ Rectangle {
                     }
                 }
             }
+
+            Button {
+                text: "Удалить словарь"
+                font.pixelSize: 14
+                padding: 8
+                Layout.preferredHeight: 40
+                background: Rectangle { color: "#D32F2F"; radius: 8 }
+                contentItem: Text {
+                    text: parent.text; color: "white"; font.bold: true; font.pixelSize: 14
+                    horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter
+                }
+                onClicked: {
+                    confirmDeleteDictDialog.message =
+                        "Удалить словарь «" + backend.currentDictionaryName +
+                        "» со всеми модулями и карточками?"
+                    confirmDeleteDictDialog.open()
+                }
+            }
         }
 
-        // Секция модулей
-        Text { text: "Модули словаря:"; font.pixelSize: 18; font.bold: true; color: "#718096" }
+        Text {
+            text: "Модули словаря:"
+            font.pixelSize: 18; font.bold: true; color: "#718096"
+        }
 
         GridView {
             Layout.fillWidth: true
@@ -81,7 +120,16 @@ Rectangle {
                 width: 180; height: 90; radius: 12
                 color: "#FFFFFF"
                 border.color: "#E2E8F0"
-                Text { anchors.centerIn: parent; text: modelData.name; font.pixelSize: 18; font.bold: true; color: "#3EB489" }
+
+                Text {
+                    anchors.centerIn: parent
+                    text: modelData.name
+                    font.pixelSize: 18; font.bold: true; color: "#3EB489"
+                    width: parent.width - 36
+                    elide: Text.ElideRight
+                    horizontalAlignment: Text.AlignHCenter
+                }
+
                 MouseArea {
                     anchors.fill: parent
                     hoverEnabled: true
@@ -89,26 +137,53 @@ Rectangle {
                     onExited: parent.border.color = "#E2E8F0"
                     onClicked: root.moduleClicked(modelData.id, modelData.name)
                 }
+
+                Button {
+                    text: "🗑"
+                    flat: true
+                    font.pixelSize: 14
+                    padding: 2
+                    anchors.right: parent.right
+                    anchors.top: parent.top
+                    anchors.margins: 4
+                    z: 2
+                    onClicked: {
+                        confirmDeleteModuleDialog.itemId = modelData.id
+                        confirmDeleteModuleDialog.message =
+                            "Удалить модуль «" + modelData.name +
+                            "»? Карточки останутся в словаре."
+                        confirmDeleteModuleDialog.open()
+                    }
+                }
             }
         }
 
-        Rectangle { Layout.fillWidth: true; height: 1; color: "#E2E8F0"; Layout.topMargin: 10; Layout.bottomMargin: 10 }
+        Rectangle {
+            Layout.fillWidth: true; height: 1; color: "#E2E8F0"
+            Layout.topMargin: 10; Layout.bottomMargin: 10
+        }
 
         RowLayout {
             Layout.fillWidth: true
-            Text { text: "Все карточки в словаре:"; font.pixelSize: 18; font.bold: true; color: "#718096"; Layout.fillWidth: true }
-            Text { text: "Всего: " + backend.dictionaryCards.length; font.pixelSize: 14; color: "#718096" }
+            Text {
+                text: "Все карточки в словаре:"
+                font.pixelSize: 18; font.bold: true; color: "#718096"
+                Layout.fillWidth: true
+                elide: Text.ElideRight
+                Layout.minimumWidth: 0
+            }
+            Text {
+                text: "Всего: " + backend.dictionaryCards.length
+                font.pixelSize: 14; color: "#718096"
+            }
         }
 
         GridView {
             Layout.fillWidth: true
             Layout.fillHeight: true
             clip: true
-            
-            // Настройки для двух столбцов
             cellWidth: width / 2
-            cellHeight: 100 
-            
+            cellHeight: 100
             model: backend.dictionaryCards
 
             delegate: Item {
@@ -117,7 +192,7 @@ Rectangle {
 
                 Rectangle {
                     anchors.fill: parent
-                    anchors.margins: 5 // Отступы между карточками
+                    anchors.margins: 5
                     radius: 8
                     color: "#FFFFFF"
                     border.color: "#E2E8F0"
@@ -126,19 +201,19 @@ Rectangle {
                         anchors.fill: parent
                         anchors.margins: 15
                         spacing: 10
-                        
-                        // Левая часть: Термин сверху, Перевод снизу
+
                         ColumnLayout {
                             Layout.fillWidth: true
+                            Layout.minimumWidth: 0
                             spacing: 5
-                            
+
                             Text {
                                 text: modelData.term
                                 font.pixelSize: 18; font.bold: true; color: "#2E3856"
                                 Layout.fillWidth: true
                                 elide: Text.ElideRight
                             }
-                            
+
                             Text {
                                 text: modelData.translation
                                 font.pixelSize: 16; color: "#3EB489"
@@ -147,7 +222,6 @@ Rectangle {
                             }
                         }
 
-                        // Правая часть: Кнопки
                         RowLayout {
                             Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
                             spacing: 5
@@ -169,9 +243,7 @@ Rectangle {
                                 text: "🗑"
                                 flat: true
                                 font.pixelSize: 16
-                                onClicked: {
-                                    backend.deleteCard(modelData.id)
-                                }
+                                onClicked: backend.deleteCard(modelData.id)
                             }
                         }
                     }
@@ -179,7 +251,7 @@ Rectangle {
             }
         }
     }
-    // Диалог добавления/редактирования
+
     CardDialog {
         id: cardDialog
         onAccepted: {
@@ -189,5 +261,23 @@ Rectangle {
                 backend.createCard(termField, transField, tagField)
             }
         }
+    }
+
+    ModuleDialog {
+        id: moduleDialog
+        dictionaryId: backend.currentDictionaryId
+    }
+
+    ConfirmDialog {
+        id: confirmDeleteDictDialog
+        onConfirmed: {
+            backend.deleteDictionary(backend.currentDictionaryId)
+            root.dictionaryDeleted()
+        }
+    }
+
+    ConfirmDialog {
+        id: confirmDeleteModuleDialog
+        onConfirmed: backend.deleteModule(itemId)
     }
 }

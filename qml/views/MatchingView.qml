@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
-import "../components" // Важно для доступа к StatsDialog
+import "../components"
 
 Rectangle {
     id: root
@@ -9,7 +9,6 @@ Rectangle {
 
     signal goBackToModules()
 
-    // Состояние игры
     property var allCards: []
     property var rounds: []
     property int currentRoundIndex: 0
@@ -19,31 +18,26 @@ Rectangle {
     property int currentRoundTotal: 0
     property int currentRoundMatches: 0
     
-    // Выбор
     property int selectedTermId: -1
     property int selectedTransId: -1
+
+    property int sessionId: -1
+    property var sessionStartTime: 0
 
     ListModel { id: termsModel }
     ListModel { id: transModel }
 
     Component.onCompleted: setupGame()
-    
-    Connections {
-        target: backend
-        function onDataChanged() { setupGame() }
-    }
 
     function setupGame() {
         if (!backend.moduleCards || backend.moduleCards.length === 0) return;
 
-        // Перемешиваем весь пул
         allCards = backend.moduleCards.slice();
         for (let i = allCards.length - 1; i > 0; i--) {
             const j = Math.floor(Math.random() * (i + 1));
             [allCards[i], allCards[j]] = [allCards[j], allCards[i]];
         }
 
-        // Нарезаем на раунды по 6 слов
         rounds = [];
         let temp = allCards.slice();
         while (temp.length > 0) {
@@ -55,6 +49,11 @@ Rectangle {
         totalMatched = 0;
         
         startRound();
+
+        if (rounds.length > 0) {
+            sessionId = backend.startStudySession("match");
+            sessionStartTime = Date.now();
+        }
     }
 
     function startRound() {
@@ -70,7 +69,6 @@ Rectangle {
         selectedTransId = -1;
         nextRoundBtn.visible = false;
 
-        // Перемешиваем внутри раунда
         let terms = currentRoundCards.slice().sort(() => Math.random() - 0.5);
         let trans = currentRoundCards.slice().sort(() => Math.random() - 0.5);
 
@@ -95,10 +93,10 @@ Rectangle {
     function checkMatch() {
         if (selectedTermId !== -1 && selectedTransId !== -1) {
             if (selectedTermId === selectedTransId) {
-                correctTimer.start(); // Запуск зеленой подсветки
+                correctTimer.start();
             } else {
                 errorsCount++;
-                errorTimer.start(); // Запуск красной подсветки
+                errorTimer.start();
             }
         }
     }
@@ -139,7 +137,16 @@ Rectangle {
         }
     }
 
+    function finishSessionIfNeeded() {
+        if (sessionId === -1) return;
+        let duration = Math.max(0, Math.round((Date.now() - sessionStartTime) / 1000));
+        backend.finishStudySession(sessionId, totalMatched, totalMatched, errorsCount, duration);
+        sessionId = -1;
+    }
+
     function showStats() {
+        finishSessionIfNeeded();
+
         statsDialog.totalText = allCards.length.toString();
         statsDialog.correctText = totalMatched.toString();
         statsDialog.incorrectText = errorsCount.toString();
@@ -154,7 +161,6 @@ Rectangle {
         anchors.margins: 40
         spacing: 20
 
-        // Шапка
         RowLayout {
             Layout.fillWidth: true
             Text {
@@ -176,13 +182,11 @@ Rectangle {
             }
         }
 
-        // Игровое поле (Два столбца)
         RowLayout {
             Layout.fillWidth: true
             Layout.fillHeight: true
             spacing: 40
 
-            // Левый столбец
             ListView {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
@@ -204,9 +208,9 @@ Rectangle {
                     Behavior on opacity { NumberAnimation { duration: 300 } }
 
                     color: {
-                        if (isError) return "#FFCDD2"; // Красный
-                        if (isCorrect) return "#E2F0D9"; // Зеленый
-                        if (isSelected) return "#E3F2FD"; // Синий
+                        if (isError) return "#FFCDD2";
+                        if (isCorrect) return "#E2F0D9";
+                        if (isSelected) return "#E3F2FD";
                         return "#FFFFFF";
                     }
                     border.color: {
@@ -234,7 +238,6 @@ Rectangle {
                 }
             }
 
-            // Правый столбец
             ListView {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
@@ -256,9 +259,9 @@ Rectangle {
                     Behavior on opacity { NumberAnimation { duration: 300 } }
 
                     color: {
-                        if (isError) return "#FFCDD2"; // Красный
-                        if (isCorrect) return "#E2F0D9"; // Зеленый
-                        if (isSelected) return "#E3F2FD"; // Синий
+                        if (isError) return "#FFCDD2";
+                        if (isCorrect) return "#E2F0D9";
+                        if (isSelected) return "#E3F2FD";
                         return "#FFFFFF";
                     }
                     border.color: {
@@ -287,7 +290,6 @@ Rectangle {
             }
         }
         
-        // Кнопка следующего раунда
         Button {
             id: nextRoundBtn
             visible: false

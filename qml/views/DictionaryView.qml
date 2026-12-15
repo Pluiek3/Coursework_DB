@@ -22,7 +22,7 @@ Rectangle {
             spacing: 12
 
             Text {
-                text: "" + backend.currentDictionaryName
+                text: backend.currentDictionaryName
                 font.pixelSize: 28
                 font.bold: true
                 color: "#2E3856"
@@ -33,6 +33,7 @@ Rectangle {
             }
 
             Button {
+                visible: backend.canEditCurrentDictionary
                 text: "+ Модуль"
                 font.pixelSize: 14
                 padding: 8
@@ -85,6 +86,7 @@ Rectangle {
             }
 
             Button {
+                visible: backend.canEditCurrentDictionary
                 text: "Удалить словарь"
                 font.pixelSize: 14
                 padding: 8
@@ -139,6 +141,7 @@ Rectangle {
                 }
 
                 Button {
+                    visible: backend.canEditCurrentDictionary
                     text: "🗑"
                     flat: true
                     font.pixelSize: 14
@@ -223,6 +226,7 @@ Rectangle {
                         }
 
                         RowLayout {
+                            visible: backend.canEditCurrentDictionary
                             Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
                             spacing: 5
 
@@ -254,13 +258,6 @@ Rectangle {
 
     CardDialog {
         id: cardDialog
-        onAccepted: {
-            if (isEditMode) {
-                backend.updateCard(cardId, termField, transField, tagField)
-            } else {
-                backend.createCard(termField, transField, tagField)
-            }
-        }
     }
 
     ModuleDialog {

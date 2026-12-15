@@ -151,7 +151,7 @@ Rectangle {
             }
 
             Button {
-                visible: root.isDictionariesExpanded
+                visible: root.isDictionariesExpanded && backend.canManageDictionaries
                 text: "+ Добавить словарь"
                 Layout.fillWidth: true
                 Layout.topMargin: 4
@@ -201,7 +201,9 @@ Rectangle {
                     elide: Text.ElideRight
                 }
                 Text {
-                    text: "В сети"
+                    text: backend.currentUserRole !== ""
+                          ? backend.currentUserRole
+                          : "В сети"
                     font.pixelSize: 12; color: "#718096"
                 }
             }

@@ -12,6 +12,9 @@ class Language(BaseModel):
 class AppUser(BaseModel):
     name = CharField(max_length=100, unique=True)
     password = CharField(max_length=255)
+    role = CharField(max_length=20, default='student',
+                     constraints=[Check("role IN ('admin', 'teacher', 'student')")])
+    is_blocked = BooleanField(default=False)
 
     class Meta:
         table_name = 'app_user'

@@ -22,16 +22,20 @@ class Backend(QObject):
         self._srs_cards = []
         self._dictionary_progress = []
         self._study_sessions = []
+        self._admin_users = []
 
         self._current_dict_name = ""
         self._current_dict_id = -1
+        self._current_dict_author_id = -1
         self._current_module_name = ""
         self._current_module_id = -1
 
         self._current_user_id = -1
         self._current_user_name = ""
+        self._current_user_role = ""
         self._is_logged_in = False
         self._auth_error = ""
+        self._profile_message = ""
 
         self.auth_service = AuthService(self)
         self.dict_service = DictionaryService(self)
@@ -51,14 +55,35 @@ class Backend(QObject):
         except:
             pass
 
+
     @Property(bool, notify=authChanged)
     def isLoggedIn(self): return self._is_logged_in
 
     @Property(str, notify=authChanged)
     def currentUserName(self): return self._current_user_name
 
+    @Property(int, notify=authChanged)
+    def currentUserId(self): return self._current_user_id
+
+    @Property(str, notify=authChanged)
+    def currentUserRole(self): return self._current_user_role
+
+    @Property(bool, notify=authChanged)
+    def isAdmin(self): return self._current_user_role == 'admin'
+
+    @Property(bool, notify=authChanged)
+    def isTeacher(self): return self._current_user_role == 'teacher'
+
+    @Property(bool, notify=authChanged)
+    def canManageDictionaries(self):
+        return self._current_user_role in ('admin', 'teacher')
+
     @Property(str, notify=authChanged)
     def authError(self): return self._auth_error
+
+    @Property(str, notify=dataChanged)
+    def profileMessage(self): return self._profile_message
+
 
     @Property(list, notify=dataChanged)
     def languages(self): return self._languages
@@ -71,6 +96,14 @@ class Backend(QObject):
 
     @Property(str, notify=dataChanged)
     def currentDictionaryName(self): return self._current_dict_name
+
+    @Property(bool, notify=dataChanged)
+    def canEditCurrentDictionary(self):
+        if self._current_user_role == 'admin':
+            return True
+        if self._current_user_role == 'teacher':
+            return self._current_dict_author_id == self._current_user_id
+        return False
 
     @Property(list, notify=dataChanged)
     def dictionaryModules(self): return self._dictionary_modules
@@ -99,6 +132,10 @@ class Backend(QObject):
     @Property(list, notify=dataChanged)
     def studySessions(self): return self._study_sessions
 
+    @Property(list, notify=dataChanged)
+    def adminUsers(self): return self._admin_users
+
+
     @Slot(str, str)
     def login(self, u, p): self.auth_service.login(u, p)
 
@@ -107,6 +144,25 @@ class Backend(QObject):
 
     @Slot()
     def logout(self): self.auth_service.logout()
+
+    @Slot(str, str)
+    def changePassword(self, old_pw, new_pw):
+        self._profile_message = ""
+        self.auth_service.change_password(old_pw, new_pw)
+
+    @Slot()
+    def loadAdminUsers(self):
+        self._admin_users = self.auth_service.admin_get_users()
+        self.dataChanged.emit()
+
+    @Slot(int, bool)
+    def adminSetBlocked(self, user_id, blocked):
+        self.auth_service.admin_set_blocked(user_id, blocked)
+
+    @Slot(int, str)
+    def adminSetRole(self, user_id, role):
+        self.auth_service.admin_set_role(user_id, role)
+
 
     @Slot()
     def loadLanguages(self): self.dict_service.load_languages()
@@ -144,6 +200,7 @@ class Backend(QObject):
 
     @Slot()
     def prepareDictionaryExercise(self): self.dict_service.prepare_dictionary_exercise()
+
 
     @Slot()
     def load_cards_for_review(self): self.srs_service.load_cards_for_review()

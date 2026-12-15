@@ -9,6 +9,20 @@ class DictionaryService:
     def __init__(self, backend):
         self.backend = backend
 
+    # ---------- Проверки прав ----------
+
+    def _can_manage_dictionaries(self):
+        return self.backend._current_user_role in ('admin', 'teacher')
+
+    def _can_edit_current_dictionary(self):
+        if self.backend._current_user_role == 'admin':
+            return True
+        if self.backend._current_user_role == 'teacher':
+            return self.backend._current_dict_author_id == self.backend._current_user_id
+        return False
+
+    # ---------- Языки ----------
+
     def load_languages(self):
         try:
             self.backend._languages = [
@@ -17,6 +31,8 @@ class DictionaryService:
             self.backend.dataChanged.emit()
         except Exception as e:
             print(f"Ошибка (load_languages): {e}")
+
+    # ---------- Словари ----------
 
     def load_dictionaries(self):
         try:
@@ -39,6 +55,10 @@ class DictionaryService:
 
     def create_dictionary(self, name, source_language_name, target_language_name):
         try:
+            if not self._can_manage_dictionaries():
+                print("Отказано: недостаточно прав для создания словаря")
+                return
+
             name = name.strip()
             src_name = source_language_name.strip()
             tgt_name = target_language_name.strip()
@@ -67,11 +87,21 @@ class DictionaryService:
 
     def delete_dictionary(self, dict_id):
         try:
+            d = Dictionary.get_or_none(Dictionary.id == dict_id)
+            if not d:
+                return
+
+            if (self.backend._current_user_role != 'admin' and
+                    d.author.id != self.backend._current_user_id):
+                print("Отказано: можно удалять только свои словари")
+                return
+
             Dictionary.delete_by_id(dict_id)
 
             if self.backend._current_dict_id == dict_id:
                 self.backend._current_dict_id = -1
                 self.backend._current_dict_name = ""
+                self.backend._current_dict_author_id = -1
                 self.backend._dictionary_modules = []
                 self.backend._dictionary_cards = []
                 self.backend._current_module_id = -1
@@ -82,45 +112,12 @@ class DictionaryService:
         except Exception as e:
             print(f"Ошибка delete_dictionary: {e}")
 
-    def create_module(self, dictionary_id, name):
-        try:
-            name = name.strip()
-            if not name:
-                return
-            if not Dictionary.get_or_none(Dictionary.id == dictionary_id):
-                return
-
-            Module.create(dictionary=dictionary_id, name=name)
-            self.load_dictionaries()
-            self.select_dictionary(dictionary_id)
-        except Exception as e:
-            print(f"Ошибка create_module: {e}")
-
-    def delete_module(self, module_id):
-        try:
-            module = Module.get_or_none(Module.id == module_id)
-            if not module:
-                return
-
-            dict_id = module.dictionary.id
-            Module.delete_by_id(module_id)
-
-            if self.backend._current_module_id == module_id:
-                self.backend._current_module_id = -1
-                self.backend._current_module_name = ""
-                self.backend._module_cards = []
-
-            self.load_dictionaries()
-            if self.backend._current_dict_id == dict_id:
-                self.select_dictionary(dict_id)
-        except Exception as e:
-            print(f"Ошибка delete_module: {e}")
-
     def select_dictionary(self, dict_id):
         try:
             self.backend._current_dict_id = dict_id
             d = Dictionary.get_by_id(dict_id)
             self.backend._current_dict_name = d.name
+            self.backend._current_dict_author_id = d.author.id
 
             modules_query = Module.select().where(Module.dictionary == dict_id)
             self.backend._dictionary_modules = [
@@ -143,6 +140,50 @@ class DictionaryService:
         except Exception as e:
             print(f"Ошибка (select_dictionary): {e}")
 
+    # ---------- Модули ----------
+
+    def create_module(self, dictionary_id, name):
+        try:
+            if not self._can_edit_current_dictionary():
+                print("Отказано: недостаточно прав для создания модуля")
+                return
+
+            name = name.strip()
+            if not name:
+                return
+            if not Dictionary.get_or_none(Dictionary.id == dictionary_id):
+                return
+
+            Module.create(dictionary=dictionary_id, name=name)
+            self.load_dictionaries()
+            self.select_dictionary(dictionary_id)
+        except Exception as e:
+            print(f"Ошибка create_module: {e}")
+
+    def delete_module(self, module_id):
+        try:
+            module = Module.get_or_none(Module.id == module_id)
+            if not module:
+                return
+
+            if not self._can_edit_current_dictionary():
+                print("Отказано: недостаточно прав для удаления модуля")
+                return
+
+            dict_id = module.dictionary.id
+            Module.delete_by_id(module_id)
+
+            if self.backend._current_module_id == module_id:
+                self.backend._current_module_id = -1
+                self.backend._current_module_name = ""
+                self.backend._module_cards = []
+
+            self.load_dictionaries()
+            if self.backend._current_dict_id == dict_id:
+                self.select_dictionary(dict_id)
+        except Exception as e:
+            print(f"Ошибка delete_module: {e}")
+
     def select_module(self, module_id, module_name):
         self.backend._current_module_id = module_id
         self.backend._current_module_name = module_name
@@ -150,6 +191,7 @@ class DictionaryService:
             module = Module.get_by_id(module_id)
             self.backend._current_dict_id = module.dictionary.id
             self.backend._current_dict_name = module.dictionary.name
+            self.backend._current_dict_author_id = module.dictionary.author.id
         except Exception as e:
             print(f"Ошибка при получении словаря модуля: {e}")
 
@@ -176,8 +218,14 @@ class DictionaryService:
         except Exception as e:
             print(f"Ошибка (load_module_cards): {e}")
 
+    # ---------- Карточки ----------
+
     def create_card(self, term, translation, tag_name):
         try:
+            if not self._can_edit_current_dictionary():
+                print("Отказано: недостаточно прав для создания карточки")
+                return
+
             with db.atomic():
                 new_card = Card.create(
                     dictionary=self.backend._current_dict_id,
@@ -199,6 +247,10 @@ class DictionaryService:
 
     def update_card(self, card_id, term, translation, tag_name):
         try:
+            if not self._can_edit_current_dictionary():
+                print("Отказано: недостаточно прав для изменения карточки")
+                return
+
             with db.atomic():
                 Card.update(term=term, translation=translation)\
                     .where(Card.id == card_id).execute()
@@ -214,11 +266,17 @@ class DictionaryService:
 
     def delete_card(self, card_id):
         try:
+            if not self._can_edit_current_dictionary():
+                print("Отказано: недостаточно прав для удаления карточки")
+                return
+
             Card.delete_by_id(card_id)
             self.load_module_cards()
             self.select_dictionary(self.backend._current_dict_id)
         except Exception as e:
             print(f"Ошибка (delete_card): {e}")
+
+    # ---------- Упражнения по словарю ----------
 
     def prepare_dictionary_exercise(self):
         try:

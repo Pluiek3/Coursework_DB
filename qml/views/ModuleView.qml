@@ -17,20 +17,25 @@ Rectangle {
 
         RowLayout {
             Layout.fillWidth: true
+            spacing: 12
 
             Text {
                 text: "Модуль: " + backend.currentModuleName
-                font.pixelSize: 36; font.bold: true; color: "#2E3856"
+                font.pixelSize: 32; font.bold: true; color: "#2E3856"
                 Layout.fillWidth: true
+                Layout.minimumWidth: 0
+                elide: Text.ElideRight
+                maximumLineCount: 1
             }
 
             Button {
                 text: "Упражнения"
-                font.pixelSize: 15
-                padding: 10
+                font.pixelSize: 14
+                padding: 8
+                Layout.preferredHeight: 40
                 background: Rectangle { color: "#4255FF"; radius: 8 }
                 contentItem: Text {
-                    text: parent.text; color: "white"; font.bold: true
+                    text: parent.text; color: "white"; font.bold: true; font.pixelSize: 14
                     horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter
                 }
                 onClicked: exerciseMenu.open()
@@ -55,12 +60,14 @@ Rectangle {
             }
 
             Button {
+                visible: backend.canEditCurrentDictionary
                 text: "Удалить модуль"
-                font.pixelSize: 15
-                padding: 10
+                font.pixelSize: 14
+                padding: 8
+                Layout.preferredHeight: 40
                 background: Rectangle { color: "#D32F2F"; radius: 8 }
                 contentItem: Text {
-                    text: parent.text; color: "white"; font.bold: true
+                    text: parent.text; color: "white"; font.bold: true; font.pixelSize: 14
                     horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter
                 }
                 onClicked: {
@@ -72,12 +79,14 @@ Rectangle {
             }
 
             Button {
+                visible: backend.canEditCurrentDictionary
                 text: "+ Добавить карточку"
-                font.pixelSize: 15
-                padding: 10
+                font.pixelSize: 14
+                padding: 8
+                Layout.preferredHeight: 40
                 background: Rectangle { color: "#3EB489"; radius: 8 }
                 contentItem: Text {
-                    text: parent.text; color: "white"; font.bold: true
+                    text: parent.text; color: "white"; font.bold: true; font.pixelSize: 14
                     horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter
                 }
                 onClicked: {
@@ -97,7 +106,6 @@ Rectangle {
             clip: true
             cellWidth: width / 2
             cellHeight: 100
-
             model: backend.moduleCards
 
             delegate: Item {
@@ -118,6 +126,7 @@ Rectangle {
 
                         ColumnLayout {
                             Layout.fillWidth: true
+                            Layout.minimumWidth: 0
                             spacing: 5
 
                             RowLayout {
@@ -151,6 +160,7 @@ Rectangle {
                         }
 
                         RowLayout {
+                            visible: backend.canEditCurrentDictionary
                             Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
                             spacing: 5
 

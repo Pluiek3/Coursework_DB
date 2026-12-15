@@ -179,7 +179,7 @@ class AuthService:
                 f"Пользователь {user.name} " +
                 ("заблокирован" if blocked else "разблокирован")
             )
-            self.backend.load_admin_users()
+            self.backend.loadAdminUsers()
         except Exception as e:
             print(f"Ошибка admin_set_blocked: {e}")
 
@@ -201,6 +201,6 @@ class AuthService:
             user.role = role
             user.save()
             self.backend._profile_message = f"Роль {user.name} изменена на {role}"
-            self.backend.load_admin_users()
+            self.backend.loadAdminUsers()
         except Exception as e:
             print(f"Ошибка admin_set_role: {e}")

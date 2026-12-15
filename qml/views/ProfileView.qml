@@ -137,13 +137,15 @@ Rectangle {
                         color: modelData.is_blocked ? "#FFEBEE" : "#F8F9FA"
                         border.color: "#E2E8F0"
 
+                        property bool isSelf: modelData.name === backend.currentUserName
+
                         RowLayout {
                             anchors.fill: parent
                             anchors.margins: 8
                             spacing: 10
 
                             Text {
-                                text: modelData.name
+                                text: modelData.name + (isSelf ? " (вы)" : "")
                                 font.bold: true; color: "#2E3856"
                                 Layout.fillWidth: true
                             }
@@ -151,6 +153,8 @@ Rectangle {
                             ComboBox {
                                 width: 120
                                 height: 32
+                                enabled: !isSelf
+                                opacity: isSelf ? 0.6 : 1.0
                                 model: ["student", "teacher", "admin"]
                                 currentIndex: model.indexOf(modelData.role)
                                 onActivated: (index) => {
@@ -159,6 +163,8 @@ Rectangle {
                             }
 
                             Button {
+                                enabled: !isSelf
+                                opacity: isSelf ? 0.4 : 1.0
                                 text: modelData.is_blocked ? "Разблокировать" : "Заблокировать"
                                 padding: 6
                                 background: Rectangle {

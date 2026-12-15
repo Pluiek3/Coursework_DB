@@ -62,6 +62,9 @@ class Backend(QObject):
     @Property(str, notify=authChanged)
     def currentUserName(self): return self._current_user_name
 
+    @Property(int, notify=authChanged)
+    def currentUserId(self): return self._current_user_id
+
     @Property(str, notify=authChanged)
     def currentUserRole(self): return self._current_user_role
 

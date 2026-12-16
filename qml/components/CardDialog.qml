@@ -9,7 +9,7 @@ Dialog {
     modal: true
 
     width: 540
-    height: 520
+    height: 550
     padding: 0
     clip: true
     standardButtons: Dialog.NoButton
@@ -19,6 +19,7 @@ Dialog {
     property alias termField: termInput.text
     property alias transField: transInput.text
     property alias tagField: tagInput.text
+    property string localError: ""
 
     background: Rectangle {
         color: "#FFFFFF"
@@ -56,11 +57,7 @@ Dialog {
             anchors.rightMargin: 40
             spacing: 10
 
-            Text {
-                text: "Термин (слово):"
-                font.pixelSize: 14
-                color: "#718096"
-            }
+            Text { text: "Термин (слово):"; font.pixelSize: 14; color: "#718096" }
 
             TextField {
                 id: termInput
@@ -71,19 +68,15 @@ Dialog {
                 padding: 12
                 font.pixelSize: 16
                 background: Rectangle {
-                    color: "#F8F9FA"
-                    radius: 8
-                    border.color: "#E2E8F0"
+                    color: "#F8F9FA"; radius: 8
+                    border.color: root.localError !== "" ? "#D32F2F" : "#E2E8F0"
+                    border.width: root.localError !== "" ? 2 : 1
                 }
                 onAccepted: transInput.forceActiveFocus()
+                onTextChanged: if (root.localError !== "") root.localError = ""
             }
 
-            Text {
-                text: "Перевод:"
-                font.pixelSize: 14
-                color: "#718096"
-                Layout.topMargin: 4
-            }
+            Text { text: "Перевод:"; font.pixelSize: 14; color: "#718096"; Layout.topMargin: 4 }
 
             TextField {
                 id: transInput
@@ -94,19 +87,15 @@ Dialog {
                 padding: 12
                 font.pixelSize: 16
                 background: Rectangle {
-                    color: "#F8F9FA"
-                    radius: 8
-                    border.color: "#E2E8F0"
+                    color: "#F8F9FA"; radius: 8
+                    border.color: root.localError !== "" ? "#D32F2F" : "#E2E8F0"
+                    border.width: root.localError !== "" ? 2 : 1
                 }
                 onAccepted: tagInput.forceActiveFocus()
+                onTextChanged: if (root.localError !== "") root.localError = ""
             }
 
-            Text {
-                text: "Тег (необязательно):"
-                font.pixelSize: 14
-                color: "#718096"
-                Layout.topMargin: 4
-            }
+            Text { text: "Тег (необязательно):"; font.pixelSize: 14; color: "#718096"; Layout.topMargin: 4 }
 
             TextField {
                 id: tagInput
@@ -116,12 +105,16 @@ Dialog {
                 Layout.alignment: Qt.AlignHCenter
                 padding: 12
                 font.pixelSize: 16
-                background: Rectangle {
-                    color: "#F8F9FA"
-                    radius: 8
-                    border.color: "#E2E8F0"
-                }
+                background: Rectangle { color: "#F8F9FA"; radius: 8; border.color: "#E2E8F0" }
                 onAccepted: saveBtn.clicked()
+            }
+
+            Text {
+                text: root.localError
+                color: "#D32F2F"
+                font.pixelSize: 13
+                visible: root.localError !== ""
+                Layout.alignment: Qt.AlignHCenter
             }
 
             Item { Layout.fillHeight: true }
@@ -136,12 +129,8 @@ Dialog {
                     Layout.preferredHeight: 44
                     background: Rectangle { color: "#E2E8F0"; radius: 8 }
                     contentItem: Text {
-                        text: parent.text
-                        color: "#2E3856"
-                        font.bold: true
-                        font.pixelSize: 15
-                        horizontalAlignment: Text.AlignHCenter
-                        verticalAlignment: Text.AlignVCenter
+                        text: parent.text; color: "#2E3856"; font.bold: true; font.pixelSize: 15
+                        horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter
                     }
                     onClicked: root.close()
                 }
@@ -153,25 +142,31 @@ Dialog {
                     Layout.preferredHeight: 44
                     background: Rectangle { color: "#3EB489"; radius: 8 }
                     contentItem: Text {
-                        text: parent.text
-                        color: "white"
-                        font.bold: true
-                        font.pixelSize: 15
-                        horizontalAlignment: Text.AlignHCenter
-                        verticalAlignment: Text.AlignVCenter
+                        text: parent.text; color: "white"; font.bold: true; font.pixelSize: 15
+                        horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter
                     }
                     onClicked: {
                         let term = termInput.text.trim()
                         let trans = transInput.text.trim()
                         let tag = tagInput.text.trim()
 
-                        if (term === "" || trans === "") return
+                        if (term === "" || trans === "") {
+                            root.localError = "Заполните термин и перевод"
+                            return
+                        }
 
+                        backend.clearError()
                         if (root.isEditMode && root.cardId > 0) {
                             backend.updateCard(root.cardId, term, trans, tag)
                         } else {
                             backend.createCard(term, trans, tag)
                         }
+
+                        if (backend.lastError !== "") {
+                            root.localError = backend.lastError
+                            return
+                        }
+
                         root.close()
                     }
                 }
@@ -180,6 +175,8 @@ Dialog {
     }
 
     onOpened: {
+        root.localError = ""
+        backend.clearError()
         termInput.forceActiveFocus()
     }
 }

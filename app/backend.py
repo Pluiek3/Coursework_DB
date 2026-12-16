@@ -24,6 +24,17 @@ class Backend(QObject):
         self._study_sessions = []
         self._admin_users = []
 
+        # Пагинация/счётчики
+        self._mc_page = 1
+        self._mc_total_pages = 1
+        self._mc_total_count = 0
+        self._dc_page = 1
+        self._dc_total_pages = 1
+        self._dc_total_count = 0
+        self._dm_page = 1
+        self._dm_total_pages = 1
+        self._dm_total_count = 0
+
         self._current_dict_name = ""
         self._current_dict_id = -1
         self._current_dict_author_id = -1
@@ -36,6 +47,7 @@ class Backend(QObject):
         self._is_logged_in = False
         self._auth_error = ""
         self._profile_message = ""
+        self._last_error = ""
 
         self.auth_service = AuthService(self)
         self.dict_service = DictionaryService(self)
@@ -55,6 +67,25 @@ class Backend(QObject):
         except:
             pass
 
+    # ---------- Ошибки ----------
+
+    def set_error(self, msg):
+        self._last_error = msg
+        print(msg)
+        self.dataChanged.emit()
+
+    def clear_error(self):
+        if self._last_error:
+            self._last_error = ""
+            self.dataChanged.emit()
+
+    @Property(str, notify=dataChanged)
+    def lastError(self): return self._last_error
+
+    @Slot()
+    def clearError(self): self.clear_error()
+
+    # ---------- Авторизация ----------
 
     @Property(bool, notify=authChanged)
     def isLoggedIn(self): return self._is_logged_in
@@ -84,6 +115,7 @@ class Backend(QObject):
     @Property(str, notify=dataChanged)
     def profileMessage(self): return self._profile_message
 
+    # ---------- Данные ----------
 
     @Property(list, notify=dataChanged)
     def languages(self): return self._languages
@@ -135,6 +167,36 @@ class Backend(QObject):
     @Property(list, notify=dataChanged)
     def adminUsers(self): return self._admin_users
 
+    # ---------- Пагинация ----------
+
+    @Property(int, notify=dataChanged)
+    def mcPage(self): return self._mc_page
+
+    @Property(int, notify=dataChanged)
+    def mcTotalPages(self): return self._mc_total_pages
+
+    @Property(int, notify=dataChanged)
+    def mcTotalCount(self): return self._mc_total_count
+
+    @Property(int, notify=dataChanged)
+    def dcPage(self): return self._dc_page
+
+    @Property(int, notify=dataChanged)
+    def dcTotalPages(self): return self._dc_total_pages
+
+    @Property(int, notify=dataChanged)
+    def dcTotalCount(self): return self._dc_total_count
+
+    @Property(int, notify=dataChanged)
+    def dmPage(self): return self._dm_page
+
+    @Property(int, notify=dataChanged)
+    def dmTotalPages(self): return self._dm_total_pages
+
+    @Property(int, notify=dataChanged)
+    def dmTotalCount(self): return self._dm_total_count
+
+    # ---------- Слоты авторизации ----------
 
     @Slot(str, str)
     def login(self, u, p): self.auth_service.login(u, p)
@@ -163,6 +225,7 @@ class Backend(QObject):
     def adminSetRole(self, user_id, role):
         self.auth_service.admin_set_role(user_id, role)
 
+    # ---------- Слоты словарей и карточек ----------
 
     @Slot()
     def loadLanguages(self): self.dict_service.load_languages()
@@ -201,6 +264,21 @@ class Backend(QObject):
     @Slot()
     def prepareDictionaryExercise(self): self.dict_service.prepare_dictionary_exercise()
 
+    # ---------- Слоты поиска/сортировки/пагинации ----------
+
+    @Slot(str, str, str, int)
+    def setModuleCardsParams(self, search, sort, order, page):
+        self.dict_service.set_module_cards_params(search, sort, order, page)
+
+    @Slot(str, str, str, int)
+    def setDictionaryCardsParams(self, search, sort, order, page):
+        self.dict_service.set_dictionary_cards_params(search, sort, order, page)
+
+    @Slot(str, str, str, int)
+    def setDictionaryModulesParams(self, search, sort, order, page):
+        self.dict_service.set_dictionary_modules_params(search, sort, order, page)
+
+    # ---------- SRS и сессии ----------
 
     @Slot()
     def load_cards_for_review(self): self.srs_service.load_cards_for_review()

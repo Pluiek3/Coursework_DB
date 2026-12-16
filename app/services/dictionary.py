@@ -1,4 +1,5 @@
 from PySide6.QtCore import Slot
+from peewee import fn
 from app.database.db import db
 from app.database.models import (
     Dictionary, Module, Card, ModuleCard, Tag, CardTag, Language
@@ -8,6 +9,27 @@ from app.database.models import (
 class DictionaryService:
     def __init__(self, backend):
         self.backend = backend
+
+        # Параметры карточек модуля
+        self._mc_search = ""
+        self._mc_sort = "term"
+        self._mc_order = "asc"
+        self._mc_page = 1
+        self._mc_per_page = 20
+
+        # Параметры карточек словаря
+        self._dc_search = ""
+        self._dc_sort = "term"
+        self._dc_order = "asc"
+        self._dc_page = 1
+        self._dc_per_page = 20
+
+        # Параметры модулей словаря
+        self._dm_search = ""
+        self._dm_sort = "name"
+        self._dm_order = "asc"
+        self._dm_page = 1
+        self._dm_per_page = 12
 
     # ---------- Проверки прав ----------
 
@@ -30,7 +52,7 @@ class DictionaryService:
             ]
             self.backend.dataChanged.emit()
         except Exception as e:
-            print(f"Ошибка (load_languages): {e}")
+            self.backend.set_error(f"Ошибка загрузки языков: {e}")
 
     # ---------- Словари ----------
 
@@ -51,12 +73,12 @@ class DictionaryService:
                 })
             self.backend.dataChanged.emit()
         except Exception as e:
-            print(f"Ошибка (load_dictionaries): {e}")
+            self.backend.set_error(f"Ошибка загрузки словарей: {e}")
 
     def create_dictionary(self, name, source_language_name, target_language_name):
         try:
             if not self._can_manage_dictionaries():
-                print("Отказано: недостаточно прав для создания словаря")
+                self.backend.set_error("Недостаточно прав для создания словаря")
                 return
 
             name = name.strip()
@@ -64,11 +86,11 @@ class DictionaryService:
             tgt_name = target_language_name.strip()
 
             if not name or not src_name or not tgt_name:
-                print("Ошибка create_dictionary: пустые поля")
+                self.backend.set_error("Заполните все поля")
                 return
 
             if self.backend._current_user_id == -1:
-                print("Ошибка create_dictionary: пользователь не авторизован")
+                self.backend.set_error("Пользователь не авторизован")
                 return
 
             with db.atomic():
@@ -81,19 +103,19 @@ class DictionaryService:
                     target_language=tgt.id
                 )
 
+            self.backend.clear_error()
             self.load_dictionaries()
         except Exception as e:
-            print(f"Ошибка create_dictionary: {e}")
+            self.backend.set_error(f"Ошибка создания словаря: {e}")
 
     def delete_dictionary(self, dict_id):
         try:
             d = Dictionary.get_or_none(Dictionary.id == dict_id)
             if not d:
                 return
-
             if (self.backend._current_user_role != 'admin' and
                     d.author.id != self.backend._current_user_id):
-                print("Отказано: можно удалять только свои словари")
+                self.backend.set_error("Можно удалять только свои словари")
                 return
 
             Dictionary.delete_by_id(dict_id)
@@ -108,9 +130,10 @@ class DictionaryService:
                 self.backend._current_module_name = ""
                 self.backend._module_cards = []
 
+            self.backend.clear_error()
             self.load_dictionaries()
         except Exception as e:
-            print(f"Ошибка delete_dictionary: {e}")
+            self.backend.set_error(f"Ошибка удаления словаря: {e}")
 
     def select_dictionary(self, dict_id):
         try:
@@ -119,55 +142,91 @@ class DictionaryService:
             self.backend._current_dict_name = d.name
             self.backend._current_dict_author_id = d.author.id
 
-            modules_query = Module.select().where(Module.dictionary == dict_id)
-            self.backend._dictionary_modules = [
-                {"id": m.id, "name": m.name} for m in modules_query
-            ]
+            # сброс параметров при смене словаря
+            self._dc_search = ""
+            self._dc_sort = "term"
+            self._dc_order = "asc"
+            self._dc_page = 1
+            self._dm_search = ""
+            self._dm_sort = "name"
+            self._dm_order = "asc"
+            self._dm_page = 1
 
-            cards_query = Card.select().where(Card.dictionary == dict_id)
-            self.backend._dictionary_cards = []
-            for c in cards_query:
-                tags_query = Tag.select().join(CardTag).where(CardTag.card == c.id)
-                tags_str = ", ".join([t.name for t in tags_query])
-                self.backend._dictionary_cards.append({
-                    "id": c.id,
-                    "term": c.term,
-                    "translation": c.translation,
-                    "tags": tags_str
-                })
-
+            self.load_dictionary_modules()
+            self.load_dictionary_cards()
             self.backend.dataChanged.emit()
         except Exception as e:
-            print(f"Ошибка (select_dictionary): {e}")
+            self.backend.set_error(f"Ошибка выбора словаря: {e}")
 
-    # ---------- Модули ----------
+    # ---------- Модули словаря (с поиском, сортировкой, пагинацией) ----------
+
+    def load_dictionary_modules(self):
+        try:
+            q = Module.select().where(Module.dictionary == self.backend._current_dict_id)
+
+            if self._dm_search.strip():
+                s = f"%{self._dm_search.strip().lower()}%"
+                q = q.where(fn.LOWER(Module.name).like(s))
+
+            if self._dm_sort == "name":
+                col = fn.LOWER(Module.name)
+            else:
+                col = Module.id
+            q = q.order_by(col.desc() if self._dm_order == "desc" else col.asc())
+
+            total = q.count()
+            total_pages = max(1, (total + self._dm_per_page - 1) // self._dm_per_page)
+            if self._dm_page > total_pages:
+                self._dm_page = total_pages
+
+            q = q.paginate(self._dm_page, self._dm_per_page)
+
+            self.backend._dictionary_modules = [
+                {"id": m.id, "name": m.name} for m in q
+            ]
+            self.backend._dm_total_count = total
+            self.backend._dm_total_pages = total_pages
+            self.backend._dm_page = self._dm_page
+            self.backend.dataChanged.emit()
+        except Exception as e:
+            self.backend.set_error(f"Ошибка загрузки модулей: {e}")
+
+    def set_dictionary_modules_params(self, search, sort, order, page):
+        self._dm_search = search or ""
+        self._dm_sort = sort or "name"
+        self._dm_order = order or "asc"
+        self._dm_page = max(1, int(page) if page else 1)
+        self.load_dictionary_modules()
 
     def create_module(self, dictionary_id, name):
         try:
             if not self._can_edit_current_dictionary():
-                print("Отказано: недостаточно прав для создания модуля")
+                self.backend.set_error("Недостаточно прав для создания модуля")
                 return
 
             name = name.strip()
             if not name:
+                self.backend.set_error("Введите название модуля")
                 return
             if not Dictionary.get_or_none(Dictionary.id == dictionary_id):
+                self.backend.set_error("Словарь не найден")
                 return
 
             Module.create(dictionary=dictionary_id, name=name)
+            self.backend.clear_error()
             self.load_dictionaries()
-            self.select_dictionary(dictionary_id)
+            self._dm_page = 1
+            self.load_dictionary_modules()
         except Exception as e:
-            print(f"Ошибка create_module: {e}")
+            self.backend.set_error(f"Ошибка создания модуля: {e}")
 
     def delete_module(self, module_id):
         try:
             module = Module.get_or_none(Module.id == module_id)
             if not module:
                 return
-
             if not self._can_edit_current_dictionary():
-                print("Отказано: недостаточно прав для удаления модуля")
+                self.backend.set_error("Недостаточно прав для удаления модуля")
                 return
 
             dict_id = module.dictionary.id
@@ -178,11 +237,67 @@ class DictionaryService:
                 self.backend._current_module_name = ""
                 self.backend._module_cards = []
 
+            self.backend.clear_error()
             self.load_dictionaries()
             if self.backend._current_dict_id == dict_id:
-                self.select_dictionary(dict_id)
+                self.load_dictionary_modules()
         except Exception as e:
-            print(f"Ошибка delete_module: {e}")
+            self.backend.set_error(f"Ошибка удаления модуля: {e}")
+
+    # ---------- Карточки словаря (с поиском, сортировкой, пагинацией) ----------
+
+    def load_dictionary_cards(self):
+        try:
+            q = Card.select().where(Card.dictionary == self.backend._current_dict_id)
+
+            if self._dc_search.strip():
+                s = f"%{self._dc_search.strip().lower()}%"
+                q = q.where(
+                    (fn.LOWER(Card.term).like(s)) | (fn.LOWER(Card.translation).like(s))
+                )
+
+            if self._dc_sort == "term":
+                col = fn.LOWER(Card.term)
+            elif self._dc_sort == "translation":
+                col = fn.LOWER(Card.translation)
+            else:
+                col = Card.id
+            q = q.order_by(col.desc() if self._dc_order == "desc" else col.asc())
+
+            total = q.count()
+            total_pages = max(1, (total + self._dc_per_page - 1) // self._dc_per_page)
+            if self._dc_page > total_pages:
+                self._dc_page = total_pages
+
+            q = q.paginate(self._dc_page, self._dc_per_page)
+
+            cards_list = []
+            for c in q:
+                tags_query = Tag.select().join(CardTag).where(CardTag.card == c.id)
+                tags_str = ", ".join([t.name for t in tags_query])
+                cards_list.append({
+                    "id": c.id,
+                    "term": c.term,
+                    "translation": c.translation,
+                    "tags": tags_str
+                })
+
+            self.backend._dictionary_cards = cards_list
+            self.backend._dc_total_count = total
+            self.backend._dc_total_pages = total_pages
+            self.backend._dc_page = self._dc_page
+            self.backend.dataChanged.emit()
+        except Exception as e:
+            self.backend.set_error(f"Ошибка загрузки карточек словаря: {e}")
+
+    def set_dictionary_cards_params(self, search, sort, order, page):
+        self._dc_search = search or ""
+        self._dc_sort = sort or "term"
+        self._dc_order = order or "asc"
+        self._dc_page = max(1, int(page) if page else 1)
+        self.load_dictionary_cards()
+
+    # ---------- Модуль и карточки модуля ----------
 
     def select_module(self, module_id, module_name):
         self.backend._current_module_id = module_id
@@ -193,17 +308,43 @@ class DictionaryService:
             self.backend._current_dict_name = module.dictionary.name
             self.backend._current_dict_author_id = module.dictionary.author.id
         except Exception as e:
-            print(f"Ошибка при получении словаря модуля: {e}")
+            self.backend.set_error(f"Ошибка выбора модуля: {e}")
 
+        self._mc_search = ""
+        self._mc_sort = "term"
+        self._mc_order = "asc"
+        self._mc_page = 1
         self.load_module_cards()
 
     def load_module_cards(self):
         try:
-            query = (Card.select(Card)
-                     .join(ModuleCard)
-                     .where(ModuleCard.module == self.backend._current_module_id))
+            q = (Card.select(Card)
+                 .join(ModuleCard)
+                 .where(ModuleCard.module == self.backend._current_module_id))
+
+            if self._mc_search.strip():
+                s = f"%{self._mc_search.strip().lower()}%"
+                q = q.where(
+                    (fn.LOWER(Card.term).like(s)) | (fn.LOWER(Card.translation).like(s))
+                )
+
+            if self._mc_sort == "term":
+                col = fn.LOWER(Card.term)
+            elif self._mc_sort == "translation":
+                col = fn.LOWER(Card.translation)
+            else:
+                col = Card.id
+            q = q.order_by(col.desc() if self._mc_order == "desc" else col.asc())
+
+            total = q.count()
+            total_pages = max(1, (total + self._mc_per_page - 1) // self._mc_per_page)
+            if self._mc_page > total_pages:
+                self._mc_page = total_pages
+
+            q = q.paginate(self._mc_page, self._mc_per_page)
+
             cards_list = []
-            for c in query:
+            for c in q:
                 tags_query = Tag.select().join(CardTag).where(CardTag.card == c.id)
                 tags_str = ", ".join([t.name for t in tags_query])
                 cards_list.append({
@@ -214,16 +355,32 @@ class DictionaryService:
                 })
 
             self.backend._module_cards = cards_list
+            self.backend._mc_total_count = total
+            self.backend._mc_total_pages = total_pages
+            self.backend._mc_page = self._mc_page
             self.backend.dataChanged.emit()
         except Exception as e:
-            print(f"Ошибка (load_module_cards): {e}")
+            self.backend.set_error(f"Ошибка загрузки карточек модуля: {e}")
 
-    # ---------- Карточки ----------
+    def set_module_cards_params(self, search, sort, order, page):
+        self._mc_search = search or ""
+        self._mc_sort = sort or "term"
+        self._mc_order = order or "asc"
+        self._mc_page = max(1, int(page) if page else 1)
+        self.load_module_cards()
+
+    # ---------- CRUD карточек ----------
 
     def create_card(self, term, translation, tag_name):
         try:
             if not self._can_edit_current_dictionary():
-                print("Отказано: недостаточно прав для создания карточки")
+                self.backend.set_error("Недостаточно прав для создания карточки")
+                return
+
+            term = term.strip()
+            translation = translation.strip()
+            if not term or not translation:
+                self.backend.set_error("Термин и перевод не могут быть пустыми")
                 return
 
             with db.atomic():
@@ -240,15 +397,22 @@ class DictionaryService:
                     tag, _ = Tag.get_or_create(name=tag_name.strip())
                     CardTag.create(card=new_card.id, tag=tag.id)
 
+            self.backend.clear_error()
             self.load_module_cards()
-            self.select_dictionary(self.backend._current_dict_id)
+            self.load_dictionary_cards()
         except Exception as e:
-            print(f"Ошибка (create_card): {e}")
+            self.backend.set_error(f"Ошибка создания карточки: {e}")
 
     def update_card(self, card_id, term, translation, tag_name):
         try:
             if not self._can_edit_current_dictionary():
-                print("Отказано: недостаточно прав для изменения карточки")
+                self.backend.set_error("Недостаточно прав для изменения карточки")
+                return
+
+            term = term.strip()
+            translation = translation.strip()
+            if not term or not translation:
+                self.backend.set_error("Термин и перевод не могут быть пустыми")
                 return
 
             with db.atomic():
@@ -259,22 +423,24 @@ class DictionaryService:
                     tag, _ = Tag.get_or_create(name=tag_name.strip())
                     CardTag.create(card=card_id, tag=tag.id)
 
+            self.backend.clear_error()
             self.load_module_cards()
-            self.select_dictionary(self.backend._current_dict_id)
+            self.load_dictionary_cards()
         except Exception as e:
-            print(f"Ошибка (update_card): {e}")
+            self.backend.set_error(f"Ошибка изменения карточки: {e}")
 
     def delete_card(self, card_id):
         try:
             if not self._can_edit_current_dictionary():
-                print("Отказано: недостаточно прав для удаления карточки")
+                self.backend.set_error("Недостаточно прав для удаления карточки")
                 return
 
             Card.delete_by_id(card_id)
+            self.backend.clear_error()
             self.load_module_cards()
-            self.select_dictionary(self.backend._current_dict_id)
+            self.load_dictionary_cards()
         except Exception as e:
-            print(f"Ошибка (delete_card): {e}")
+            self.backend.set_error(f"Ошибка удаления карточки: {e}")
 
     # ---------- Упражнения по словарю ----------
 
@@ -290,4 +456,4 @@ class DictionaryService:
             self.backend._current_module_name = "Словарь: " + self.backend._current_dict_name
             self.backend.dataChanged.emit()
         except Exception as e:
-            print(f"Ошибка (prepare_dictionary_exercise): {e}")
+            self.backend.set_error(f"Ошибка подготовки упражнения: {e}")

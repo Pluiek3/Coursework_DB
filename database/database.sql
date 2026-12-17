@@ -12,6 +12,7 @@ DROP TABLE IF EXISTS tag CASCADE;
 DROP TABLE IF EXISTS progress CASCADE;
 DROP TABLE IF EXISTS app_user CASCADE;
 DROP TABLE IF EXISTS language CASCADE;
+DROP TABLE IF EXISTS backup_log CASCADE;
 
 CREATE TABLE language (
     id SERIAL PRIMARY KEY,
@@ -146,6 +147,27 @@ CREATE TABLE dictionary_progress (
         CHECK (completion_percent >= 0 AND completion_percent <= 100)
 );
 
+CREATE TABLE IF NOT EXISTS backup_log (
+    id SERIAL PRIMARY KEY,
+    operation VARCHAR(20) NOT NULL DEFAULT 'backup',
+    started_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    finished_at TIMESTAMP,
+    file_name VARCHAR(255),
+    file_size BIGINT,
+    status VARCHAR(20) NOT NULL DEFAULT 'running',
+    message TEXT,
+    user_id INT REFERENCES app_user(id) ON DELETE SET NULL,
+    remote_target VARCHAR(255),
+    remote_status VARCHAR(20),
+    CONSTRAINT chk_backup_log_operation CHECK (operation IN ('backup', 'restore')),
+    CONSTRAINT chk_backup_log_status CHECK (status IN ('running', 'success', 'error'))
+);
+
+CREATE INDEX IF NOT EXISTS idx_backup_log_started ON backup_log(started_at);
+
+GRANT SELECT, INSERT, UPDATE, DELETE ON backup_log TO app_user_role;
+GRANT USAGE, SELECT ON SEQUENCE backup_log_id_seq TO app_user_role;
+
 
 CREATE INDEX idx_dictionary_author ON dictionary(author_id);
 CREATE INDEX idx_dictionary_source_lang ON dictionary(source_language_id);
@@ -208,4 +230,9 @@ ALTER DEFAULT PRIVILEGES IN SCHEMA public
 
 REVOKE CREATE ON SCHEMA public FROM app_user_role;
 
+SELECT id, operation, status, file_name, file_size,
+       remote_target, remote_status, message, started_at
+FROM backup_log
+ORDER BY id DESC
+LIMIT 5;
 

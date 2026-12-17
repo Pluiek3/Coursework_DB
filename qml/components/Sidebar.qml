@@ -32,6 +32,11 @@ Rectangle {
 
         NavItem { title: "Главная"; onClicked: root.viewRequested("home") }
         NavItem { title: "Профиль"; onClicked: root.viewRequested("profile") }
+        NavItem {
+            visible: backend.isAdmin || backend.isTeacher
+            title: "Отчёты"
+            onClicked: root.viewRequested("reports")
+        }
 
         Rectangle {
             Layout.fillWidth: true; height: 1; color: "#E2E8F0"
@@ -209,7 +214,7 @@ Rectangle {
             }
 
             Button {
-                text: "🚪"
+                text: "Выход"
                 flat: true
                 font.pixelSize: 16
                 onClicked: backend.logout()

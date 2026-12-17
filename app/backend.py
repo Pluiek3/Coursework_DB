@@ -5,6 +5,7 @@ from app.services.auth import AuthService
 from app.services.dictionary import DictionaryService
 from app.services.srs import SrsService
 from app.services.study import StudyService
+from app.services.reports import ReportsService, REPORTS
 
 
 class Backend(QObject):
@@ -23,6 +24,10 @@ class Backend(QObject):
         self._dictionary_progress = []
         self._study_sessions = []
         self._admin_users = []
+        self._report_columns = []
+        self._report_rows = []
+        self._report_title = ""
+        self._report_message = ""
 
         # Пагинация/счётчики
         self._mc_page = 1
@@ -53,6 +58,7 @@ class Backend(QObject):
         self.dict_service = DictionaryService(self)
         self.srs_service = SrsService(self)
         self.study_service = StudyService(self)
+        self.reports_service = ReportsService(self)
 
         try:
             db.connect(reuse_if_open=True)
@@ -196,6 +202,22 @@ class Backend(QObject):
     @Property(int, notify=dataChanged)
     def dmTotalCount(self): return self._dm_total_count
 
+    @Property(bool, notify=authChanged)
+    def isReportsAllowed(self):
+        return self._current_user_role in ('admin', 'teacher')
+
+    @Property(list, notify=dataChanged)
+    def reportColumns(self): return self._report_columns
+
+    @Property(list, notify=dataChanged)
+    def reportRows(self): return self._report_rows
+
+    @Property(str, notify=dataChanged)
+    def reportTitle(self): return self._report_title
+
+    @Property(str, notify=dataChanged)
+    def reportMessage(self): return self._report_message
+
     # ---------- Слоты авторизации ----------
 
     @Slot(str, str)
@@ -304,3 +326,19 @@ class Backend(QObject):
         self._dictionary_progress = self.study_service.get_dictionary_progress_list()
         self._study_sessions = self.study_service.get_recent_sessions()
         self.dataChanged.emit()
+
+    @Slot(str, str)
+    def generateReport(self, report_key, params_json):
+        try:
+            params = json.loads(params_json) if params_json else {}
+        except Exception:
+            params = {}
+        self.reports_service.generate(report_key, params)
+
+    @Slot(str)
+    def exportReport(self, fmt):
+        self.reports_service.export(fmt)
+
+    @Slot(result=list)
+    def listReports(self):
+        return self.reports_service.list_reports()

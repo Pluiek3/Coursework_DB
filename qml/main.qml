@@ -28,6 +28,7 @@ ApplicationWindow {
                     else if (viewName === "profile") mainStack.replace(profileViewComp)
                     else if (viewName === "dictionary") mainStack.replace(dictionaryViewComp)
                     else if (viewName === "module") mainStack.replace(moduleViewComp)
+                    else if (viewName === "reports") mainStack.replace(reportsViewComp)
                 }
             }
 
@@ -91,4 +92,6 @@ ApplicationWindow {
         id: matchingViewComp
         MatchingView { onGoBackToModules: mainStack.replace(moduleViewComp) }
     }
+    
+    Component { id: reportsViewComp; ReportsView {} }
 }

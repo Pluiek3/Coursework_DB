@@ -172,3 +172,27 @@ class DictionaryProgress(BaseModel):
             (('user', 'dictionary'), True),
             (('dictionary',), False),
         )
+
+class BackupLog(BaseModel):
+    operation = CharField(
+        max_length=20, default='backup',
+        constraints=[Check("operation IN ('backup', 'restore')")]
+    )
+    started_at = DateTimeField(default=datetime.datetime.now)
+    finished_at = DateTimeField(null=True)
+    file_name = CharField(max_length=255, null=True)
+    file_size = BigIntegerField(null=True)
+    status = CharField(
+        max_length=20, default='running',
+        constraints=[Check("status IN ('running', 'success', 'error')")]
+    )
+    message = TextField(null=True)
+    user = ForeignKeyField(AppUser, backref='backup_logs', null=True, on_delete='SET NULL')
+    remote_target = CharField(max_length=255, null=True)
+    remote_status = CharField(max_length=20, null=True)
+
+    class Meta:
+        table_name = 'backup_log'
+        indexes = (
+            (('started_at',), False),
+        )

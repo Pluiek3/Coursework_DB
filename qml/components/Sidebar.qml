@@ -37,6 +37,12 @@ Rectangle {
             title: "Отчёты"
             onClicked: root.viewRequested("reports")
         }
+        
+	NavItem {
+            visible: backend.isAdmin
+            title: "Резервные копии"
+            onClicked: root.viewRequested("backup")
+        }
 
         Rectangle {
             Layout.fillWidth: true; height: 1; color: "#E2E8F0"

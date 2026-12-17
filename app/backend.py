@@ -1,3 +1,8 @@
+import json
+from peewee import JOIN
+from app.services.backup import BackupService
+from app.database.models import BackupLog, AppUser
+
 from PySide6.QtCore import QObject, Signal, Property, Slot
 from app.database.db import db
 
@@ -54,11 +59,15 @@ class Backend(QObject):
         self._profile_message = ""
         self._last_error = ""
 
+        self._backup_logs = []
+        self._backup_message = ""
+
         self.auth_service = AuthService(self)
         self.dict_service = DictionaryService(self)
         self.srs_service = SrsService(self)
         self.study_service = StudyService(self)
         self.reports_service = ReportsService(self)
+        self.backup_service = BackupService(self)
 
         try:
             db.connect(reuse_if_open=True)
@@ -218,6 +227,16 @@ class Backend(QObject):
     @Property(str, notify=dataChanged)
     def reportMessage(self): return self._report_message
 
+    @Property(bool, notify=authChanged)
+    def isBackupAllowed(self):
+        return self._current_user_role == 'admin'
+
+    @Property(list, notify=dataChanged)
+    def backupLogs(self): return self._backup_logs
+
+    @Property(str, notify=dataChanged)
+    def backupMessage(self): return self._backup_message
+
     # ---------- Слоты авторизации ----------
 
     @Slot(str, str)
@@ -342,3 +361,52 @@ class Backend(QObject):
     @Slot(result=list)
     def listReports(self):
         return self.reports_service.list_reports()
+
+    @Slot()
+    def runBackup(self):
+        if self._current_user_role != 'admin':
+            self.set_error("Резервное копирование доступно только администратору")
+            return
+        self._backup_message = "Выполняется резервное копирование..."
+        self.clear_error()
+        self.dataChanged.emit()
+        self.backup_service.run_backup(self._current_user_id)
+        self.loadBackupLogs()
+
+    @Slot()
+    def verifyLastBackup(self):
+        if self._current_user_role != 'admin':
+            self.set_error("Проверка восстановления доступна только администратору")
+            return
+        self._backup_message = "Проверка восстановления последней копии..."
+        self.clear_error()
+        self.dataChanged.emit()
+        self.backup_service.verify_last_backup(user_id=self._current_user_id)
+        self.loadBackupLogs()
+
+    @Slot()
+    def loadBackupLogs(self):
+        try:
+            rows = (BackupLog
+                    .select(BackupLog, AppUser)
+                    .join(AppUser, JOIN.LEFT_OUTER, on=(BackupLog.user == AppUser.id))
+                    .order_by(BackupLog.started_at.desc())
+                    .limit(100))
+            logs = []
+            for b in rows:
+                logs.append({
+                    "id": b.id,
+                    "operation": b.operation,
+                    "started_at": b.started_at.strftime("%Y-%m-%d %H:%M:%S") if b.started_at else "",
+                    "finished_at": b.finished_at.strftime("%Y-%m-%d %H:%M:%S") if b.finished_at else "",
+                    "file_name": b.file_name or "",
+                    "file_size": b.file_size or 0,
+                    "status": b.status,
+                    "message": b.message or "",
+                    "user": b.user.name if b.user else "cron",
+                    "remote_status": b.remote_status or "",
+                })
+            self._backup_logs = logs
+            self.dataChanged.emit()
+        except Exception as e:
+            self.set_error(f"Ошибка загрузки журнала бэкапов: {e}")

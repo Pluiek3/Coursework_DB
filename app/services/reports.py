@@ -24,6 +24,14 @@ REPORTS = {
         "title": "Активность по дням",
         "fields": ["date_from", "date_to", "min_sessions"],
     },
+    "srs_buckets": {
+        "title": "Распределение SRS по интервалам",
+        "fields": ["min_cards"],
+    },
+    "problem_words": {
+        "title": "Топ проблемных слов",
+        "fields": ["limit"],
+    },
 }
 
 
@@ -158,6 +166,49 @@ class ReportsService:
                 ORDER BY day DESC
             """
             return self._query(sql, (uid, date_from, date_to, min_sessions))
+
+        if key == "srs_buckets":
+            min_cards = int(p.get("min_cards") or 1)
+            sql = """
+                SELECT interval_bucket,
+                       COUNT(*) AS cards,
+                       ROUND(AVG(ease_factor)::numeric, 2) AS avg_ease
+                FROM (
+                    SELECT CASE
+                               WHEN cp.interval_days = 0 THEN '0'
+                               WHEN cp.interval_days <= 6 THEN '1-6'
+                               WHEN cp.interval_days <= 30 THEN '7-30'
+                               ELSE '30+'
+                           END AS interval_bucket,
+                           cp.ease_factor
+                    FROM card_progress cp
+                    JOIN card c ON c.id = cp.card_id
+                    JOIN dictionary d ON d.id = c.dictionary_id
+                    WHERE (%s = 0 OR d.author_id = %s)
+                ) t
+                GROUP BY interval_bucket
+                HAVING COUNT(*) >= %s
+                ORDER BY cards DESC
+            """
+            return self._query(sql, (owner_id, owner_id, min_cards))
+
+        if key == "problem_words":
+            limit = int(p.get("limit") or 10)
+            sql = """
+                SELECT c.term,
+                       c.translation,
+                       cp.repetitions,
+                       cp.ease_factor,
+                       cp.interval_days,
+                       cp.next_review_date
+                FROM card_progress cp
+                JOIN card c ON c.id = cp.card_id
+                JOIN dictionary d ON d.id = c.dictionary_id
+                WHERE (%s = 0 OR d.author_id = %s)
+                ORDER BY cp.ease_factor ASC, cp.repetitions ASC
+                LIMIT %s
+            """
+            return self._query(sql, (owner_id, owner_id, limit))
 
         raise ValueError("Неизвестный отчёт")
 

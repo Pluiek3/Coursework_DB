@@ -1,3 +1,5 @@
+DROP TABLE IF EXISTS import_log CASCADE;
+DROP TABLE IF EXISTS backup_log CASCADE;
 DROP TABLE IF EXISTS dictionary_progress CASCADE;
 DROP TABLE IF EXISTS study_session CASCADE;
 DROP TABLE IF EXISTS card_progress CASCADE;
@@ -12,7 +14,6 @@ DROP TABLE IF EXISTS tag CASCADE;
 DROP TABLE IF EXISTS progress CASCADE;
 DROP TABLE IF EXISTS app_user CASCADE;
 DROP TABLE IF EXISTS language CASCADE;
-DROP TABLE IF EXISTS backup_log CASCADE;
 
 CREATE TABLE language (
     id SERIAL PRIMARY KEY,
@@ -35,7 +36,6 @@ CREATE TABLE progress (
     id SERIAL PRIMARY KEY,
     user_id INT NOT NULL UNIQUE REFERENCES app_user(id) ON DELETE CASCADE
 );
-
 
 CREATE TABLE dictionary (
     id SERIAL PRIMARY KEY,
@@ -80,7 +80,6 @@ CREATE TABLE module_card (
     PRIMARY KEY (module_id, card_id)
 );
 
-
 CREATE TABLE task (
     id SERIAL PRIMARY KEY,
     module_id INT NOT NULL REFERENCES module(id) ON DELETE CASCADE,
@@ -95,7 +94,6 @@ CREATE TABLE result (
     errors_count INT NOT NULL DEFAULT 0,
     CONSTRAINT chk_result_errors_count_non_negative CHECK (errors_count >= 0)
 );
-
 
 CREATE TABLE card_progress (
     user_id INT NOT NULL REFERENCES app_user(id) ON DELETE CASCADE,
@@ -147,7 +145,7 @@ CREATE TABLE dictionary_progress (
         CHECK (completion_percent >= 0 AND completion_percent <= 100)
 );
 
-CREATE TABLE IF NOT EXISTS backup_log (
+CREATE TABLE backup_log (
     id SERIAL PRIMARY KEY,
     operation VARCHAR(20) NOT NULL DEFAULT 'backup',
     started_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -163,11 +161,33 @@ CREATE TABLE IF NOT EXISTS backup_log (
     CONSTRAINT chk_backup_log_status CHECK (status IN ('running', 'success', 'error'))
 );
 
-CREATE INDEX IF NOT EXISTS idx_backup_log_started ON backup_log(started_at);
+CREATE TABLE import_log (
+    id SERIAL PRIMARY KEY,
+    user_id INT REFERENCES app_user(id) ON DELETE SET NULL,
+    module_id INT REFERENCES module(id) ON DELETE SET NULL,
+    dictionary_id INT REFERENCES dictionary(id) ON DELETE SET NULL,
+    file_name VARCHAR(255) NOT NULL,
+    format VARCHAR(10) NOT NULL DEFAULT 'csv',
+    total_rows INT NOT NULL DEFAULT 0,
+    imported_count INT NOT NULL DEFAULT 0,
+    rejected_count INT NOT NULL DEFAULT 0,
+    status VARCHAR(20) NOT NULL DEFAULT 'running',
+    message TEXT,
+    rejected_json TEXT,
+    started_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    finished_at TIMESTAMP,
+    CONSTRAINT chk_import_log_format CHECK (format IN ('csv', 'json')),
+    CONSTRAINT chk_import_log_status
+        CHECK (status IN ('running', 'success', 'partial', 'dry_run', 'error')),
+    CONSTRAINT chk_import_log_counts
+        CHECK (total_rows >= 0 AND imported_count >= 0 AND rejected_count >= 0)
+);
 
-GRANT SELECT, INSERT, UPDATE, DELETE ON backup_log TO app_user_role;
-GRANT USAGE, SELECT ON SEQUENCE backup_log_id_seq TO app_user_role;
+CREATE INDEX idx_backup_log_started ON backup_log(started_at);
 
+CREATE INDEX idx_import_log_module ON import_log(module_id);
+CREATE INDEX idx_import_log_user ON import_log(user_id);
+CREATE INDEX idx_import_log_started ON import_log(started_at);
 
 CREATE INDEX idx_dictionary_author ON dictionary(author_id);
 CREATE INDEX idx_dictionary_source_lang ON dictionary(source_language_id);
@@ -236,3 +256,4 @@ FROM backup_log
 ORDER BY id DESC
 LIMIT 5;
 
+REVOKE CREATE ON SCHEMA public FROM app_user_role;

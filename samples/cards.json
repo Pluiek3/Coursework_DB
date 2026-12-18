@@ -1,0 +1,4 @@
+[
+  {"term": "apple", "translation": "яблоко", "tag": "Фрукты"},
+  {"term": "pear", "translation": "груша", "tag": "Фрукты"}
+]

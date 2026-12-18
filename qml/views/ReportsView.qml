@@ -18,7 +18,9 @@ Rectangle {
     property var reportsList: [
         { key: "errors_by_modules", title: "Ошибки по модулям" },
         { key: "dictionaries_stats", title: "Статистика по словарям" },
-        { key: "activity_by_days", title: "Активность по дням" }
+        { key: "activity_by_days", title: "Активность по дням" },
+        { key: "srs_buckets", title: "Распределение SRS по интервалам" },
+        { key: "problem_words", title: "Топ проблемных слов" }
     ]
 
     function currentReportFields() {
@@ -26,6 +28,8 @@ Rectangle {
             case "errors_by_modules": return ["limit"]
             case "dictionaries_stats": return ["min_cards"]
             case "activity_by_days": return ["date_from", "date_to", "min_sessions"]
+            case "srs_buckets": return ["min_cards"]
+            case "problem_words": return ["limit"]
         }
         return []
     }

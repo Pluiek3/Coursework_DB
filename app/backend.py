@@ -11,6 +11,7 @@ from app.services.dictionary import DictionaryService
 from app.services.srs import SrsService
 from app.services.study import StudyService
 from app.services.reports import ReportsService, REPORTS
+from app.services.import_service import ImportService
 
 
 class Backend(QObject):
@@ -33,6 +34,9 @@ class Backend(QObject):
         self._report_rows = []
         self._report_title = ""
         self._report_message = ""
+        self._last_import_status = ""
+        self._last_import_message = ""
+        self._last_import_rejected = []
 
         # Пагинация/счётчики
         self._mc_page = 1
@@ -68,6 +72,7 @@ class Backend(QObject):
         self.study_service = StudyService(self)
         self.reports_service = ReportsService(self)
         self.backup_service = BackupService(self)
+        self.import_service = ImportService(self)
 
         try:
             db.connect(reuse_if_open=True)
@@ -236,6 +241,15 @@ class Backend(QObject):
 
     @Property(str, notify=dataChanged)
     def backupMessage(self): return self._backup_message
+
+    @Property(str, notify=dataChanged)
+    def lastImportStatus(self): return self._last_import_status
+
+    @Property(str, notify=dataChanged)
+    def lastImportMessage(self): return self._last_import_message
+
+    @Property(list, notify=dataChanged)
+    def lastImportRejected(self): return self._last_import_rejected
 
     # ---------- Слоты авторизации ----------
 
@@ -410,3 +424,18 @@ class Backend(QObject):
             self.dataChanged.emit()
         except Exception as e:
             self.set_error(f"Ошибка загрузки журнала бэкапов: {e}")
+
+    @Slot(str, str, int, bool)
+    def previewImportFromFile(self, path, fmt, module_id, strict):
+        self.import_service.import_file(path, fmt, module_id, strict=strict, dry_run=True)
+
+    @Slot(str, str, int, bool)
+    def importCardsFromFile(self, path, fmt, module_id, strict):
+        self.import_service.import_file(path, fmt, module_id, strict=strict, dry_run=False)
+
+    @Slot()
+    def clearImportResult(self):
+        self._last_import_status = ""
+        self._last_import_message = ""
+        self._last_import_rejected = []
+        self.dataChanged.emit()

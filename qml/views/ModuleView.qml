@@ -103,6 +103,24 @@ Rectangle {
                     cardDialog.open()
                 }
             }
+            
+             Button {
+                visible: backend.canEditCurrentDictionary
+                text: "Импорт"
+                font.pixelSize: 14
+                padding: 8
+                Layout.preferredHeight: 40
+                background: Rectangle { color: "#7B61FF"; radius: 8 }
+                contentItem: Text {
+                    text: parent.text; color: "white"; font.bold: true; font.pixelSize: 14
+                    horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter
+                }
+                onClicked: {
+                    importDialog.moduleId = backend.currentModuleId
+                    importDialog.selectedFilePath = ""
+                    importDialog.open()
+                }
+            }
         }
 
         // Панель поиска/сортировки
@@ -292,6 +310,10 @@ Rectangle {
 
     CardDialog {
         id: cardDialog
+    }
+    
+    ImportDialog {
+        id: importDialog
     }
 
     ConfirmDialog {

@@ -196,3 +196,30 @@ class BackupLog(BaseModel):
         indexes = (
             (('started_at',), False),
         )
+
+class ImportLog(BaseModel):
+    user = ForeignKeyField(AppUser, backref='import_logs', null=True, on_delete='SET NULL')
+    module = ForeignKeyField(Module, backref='import_logs', null=True, on_delete='SET NULL')
+    dictionary = ForeignKeyField(Dictionary, backref='import_logs', null=True, on_delete='SET NULL')
+    file_name = CharField(max_length=255)
+    format = CharField(max_length=10, default='csv',
+                       constraints=[Check("format IN ('csv', 'json')")])
+    total_rows = IntegerField(default=0)
+    imported_count = IntegerField(default=0)
+    rejected_count = IntegerField(default=0)
+    status = CharField(
+        max_length=20, default='running',
+        constraints=[Check("status IN ('running', 'success', 'partial', 'dry_run', 'error')")]
+    )
+    message = TextField(null=True)
+    rejected_json = TextField(null=True)
+    started_at = DateTimeField(default=datetime.datetime.now)
+    finished_at = DateTimeField(null=True)
+
+    class Meta:
+        table_name = 'import_log'
+        indexes = (
+            (('module',), False),
+            (('user',), False),
+            (('started_at',), False),
+        )

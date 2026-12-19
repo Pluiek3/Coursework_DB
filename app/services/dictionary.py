@@ -71,19 +71,38 @@ class DictionaryService:
 
     def load_dictionaries(self):
         try:
-            self.backend._dictionaries = []
-            query = Dictionary.select().where(
-                Dictionary.author == self.backend._current_user_id
-            )
-            for d in query:
-                modules_query = Module.select().where(Module.dictionary == d.id)
-                modules_list = [{"id": m.id, "name": m.name} for m in modules_query]
-                self.backend._dictionaries.append({
+            dictionaries = list(Dictionary.select())
+            if not dictionaries:
+                self.backend._dictionaries = []
+                self.backend.dataChanged.emit()
+                return
+
+            lang_ids = set()
+            for d in dictionaries:
+                lang_ids.add(d.source_language_id)
+                lang_ids.add(d.target_language_id)
+            languages = {
+                l.id: l.name for l in Language.select().where(Language.id.in_(lang_ids))
+            }
+
+            modules_by_dict = {}
+            for m in Module.select().where(
+                Module.dictionary.in_([d.id for d in dictionaries])
+            ):
+                modules_by_dict.setdefault(m.dictionary_id, []).append(
+                    {"id": m.id, "name": m.name}
+                )
+
+            self.backend._dictionaries = [
+                {
                     "id": d.id,
                     "name": d.name,
-                    "language": f"{d.source_language.name} - {d.target_language.name}",
-                    "modules": modules_list
-                })
+                    "language": f"{languages.get(d.source_language_id, '')} - "
+                                f"{languages.get(d.target_language_id, '')}",
+                    "modules": modules_by_dict.get(d.id, []),
+                }
+                for d in dictionaries
+            ]
             self.backend.dataChanged.emit()
         except Exception as e:
             self.backend.set_error(f"Ошибка загрузки словарей: {e}")
@@ -289,20 +308,27 @@ class DictionaryService:
             if self._dc_page > total_pages:
                 self._dc_page = total_pages
 
-            q = q.paginate(self._dc_page, self._dc_per_page)
+            page_cards = list(q.paginate(self._dc_page, self._dc_per_page))
+            card_ids = [c.id for c in page_cards]
 
-            cards_list = []
-            for c in q:
-                tags_query = Tag.select().join(CardTag).where(CardTag.card == c.id)
-                tags_str = ", ".join([t.name for t in tags_query])
-                cards_list.append({
+            tags_by_card = {}
+            if card_ids:
+                for name, card_id in (Tag
+                                      .select(Tag.name, CardTag.card)
+                                      .join(CardTag)
+                                      .where(CardTag.card.in_(card_ids))
+                                      .tuples()):
+                    tags_by_card.setdefault(card_id, []).append(name)
+
+            self.backend._dictionary_cards = [
+                {
                     "id": c.id,
                     "term": c.term,
                     "translation": c.translation,
-                    "tags": tags_str
-                })
-
-            self.backend._dictionary_cards = cards_list
+                    "tags": ", ".join(tags_by_card.get(c.id, [])),
+                }
+                for c in page_cards
+            ]
             self.backend._dc_total_count = total
             self.backend._dc_total_pages = total_pages
             self.backend._dc_page = self._dc_page
@@ -361,20 +387,27 @@ class DictionaryService:
             if self._mc_page > total_pages:
                 self._mc_page = total_pages
 
-            q = q.paginate(self._mc_page, self._mc_per_page)
+            page_cards = list(q.paginate(self._mc_page, self._mc_per_page))
+            card_ids = [c.id for c in page_cards]
 
-            cards_list = []
-            for c in q:
-                tags_query = Tag.select().join(CardTag).where(CardTag.card == c.id)
-                tags_str = ", ".join([t.name for t in tags_query])
-                cards_list.append({
+            tags_by_card = {}
+            if card_ids:
+                for name, card_id in (Tag
+                                      .select(Tag.name, CardTag.card)
+                                      .join(CardTag)
+                                      .where(CardTag.card.in_(card_ids))
+                                      .tuples()):
+                    tags_by_card.setdefault(card_id, []).append(name)
+
+            self.backend._module_cards = [
+                {
                     "id": c.id,
                     "term": c.term,
                     "translation": c.translation,
-                    "tags": tags_str
-                })
-
-            self.backend._module_cards = cards_list
+                    "tags": ", ".join(tags_by_card.get(c.id, [])),
+                }
+                for c in page_cards
+            ]
             self.backend._mc_total_count = total
             self.backend._mc_total_pages = total_pages
             self.backend._mc_page = self._mc_page

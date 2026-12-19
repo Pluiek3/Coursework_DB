@@ -84,9 +84,36 @@ class ReportsService:
         except Exception as e:
             self.backend.set_error(f"Ошибка формирования отчёта: {e}")
 
+    def refresh_mv(self):
+        try:
+            db.execute_sql("SELECT refresh_mv_errors_by_modules()")
+            self.backend._report_message = "Агрегаты отчётов обновлены"
+            self.backend.clear_error()
+            self.backend.dataChanged.emit()
+        except Exception as e:
+            self.backend.set_error(f"Ошибка обновления агрегатов: {e}")
+
     def _run_report(self, key, p, owner_id):
         if key == "errors_by_modules":
             limit = int(p.get("limit") or 10)
+
+            sql_mv = """
+                SELECT dictionary,
+                       author,
+                       module,
+                       attempts,
+                       total_errors,
+                       avg_errors
+                FROM mv_errors_by_modules
+                WHERE (%s = 0 OR author_id = %s)
+                ORDER BY total_errors DESC
+                LIMIT %s
+            """
+            try:
+                return self._query(sql_mv, (owner_id, owner_id, limit))
+            except Exception as e:
+                print(f"MV недоступна ({e}), fallback на исходный запрос")
+
             sql = """
                 SELECT d.name AS dictionary,
                        u.name AS author,
@@ -147,8 +174,12 @@ class ReportsService:
             return self._query(sql, (owner_id, owner_id, min_cards))
 
         if key == "activity_by_days":
-            date_from = p.get("date_from") or (datetime.date.today() - datetime.timedelta(days=30)).isoformat()
-            date_to = p.get("date_to") or (datetime.date.today() + datetime.timedelta(days=1)).isoformat()
+            date_from = p.get("date_from") or (
+                datetime.date.today() - datetime.timedelta(days=30)
+            ).isoformat()
+            date_to = p.get("date_to") or (
+                datetime.date.today() + datetime.timedelta(days=1)
+            ).isoformat()
             min_sessions = int(p.get("min_sessions") or 1)
             uid = self.backend._current_user_id
             sql = """

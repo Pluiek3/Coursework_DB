@@ -468,3 +468,10 @@ class Backend(QObject):
         if ok and self._audit_card_id > 0:
             self._audit_history = self.audit_service.get_card_history(self._audit_card_id)
         self.dataChanged.emit()
+
+    @Slot()
+    def refreshReportsMV(self):
+        if self._current_user_role not in ('admin', 'teacher'):
+            self.set_error("Доступ к обновлению отчётов запрещён")
+            return
+        self.reports_service.refresh_mv()

@@ -190,6 +190,15 @@ Rectangle {
                 contentItem: Text { text: parent.text; color: "white"; font.bold: true }
                 onClicked: backend.exportReport("pdf")
             }
+            Button {
+                text: "Обновить агрегаты"
+                padding: 8
+                background: Rectangle { color: "#E2E8F0"; radius: 8 }
+                contentItem: Text {
+                    text: parent.text; color: "#2E3856"; font.bold: true
+                }
+                onClicked: backend.refreshReportsMV()
+            }
         }
 
         Text {

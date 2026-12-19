@@ -1,6 +1,12 @@
-DROP TABLE IF EXISTS audit_log CASCADE;
-DROP TABLE IF EXISTS import_log CASCADE;
-DROP TABLE IF EXISTS backup_log CASCADE;
+DROP MATERIALIZED VIEW IF EXISTS mv_errors_by_modules CASCADE;
+
+DROP FUNCTION IF EXISTS refresh_mv_errors_by_modules() CASCADE;
+DROP FUNCTION IF EXISTS restore_audit_record(INT) CASCADE;
+DROP FUNCTION IF EXISTS restore_card_audit(INT) CASCADE;
+DROP FUNCTION IF EXISTS restore_module_audit(INT) CASCADE;
+DROP FUNCTION IF EXISTS restore_dictionary_audit(INT) CASCADE;
+DROP FUNCTION IF EXISTS audit_trigger_func() CASCADE;
+
 DROP TABLE IF EXISTS dictionary_progress CASCADE;
 DROP TABLE IF EXISTS study_session CASCADE;
 DROP TABLE IF EXISTS card_progress CASCADE;
@@ -13,6 +19,9 @@ DROP TABLE IF EXISTS module CASCADE;
 DROP TABLE IF EXISTS dictionary CASCADE;
 DROP TABLE IF EXISTS tag CASCADE;
 DROP TABLE IF EXISTS progress CASCADE;
+DROP TABLE IF EXISTS backup_log CASCADE;
+DROP TABLE IF EXISTS import_log CASCADE;
+DROP TABLE IF EXISTS audit_log CASCADE;
 DROP TABLE IF EXISTS app_user CASCADE;
 DROP TABLE IF EXISTS language CASCADE;
 
@@ -116,7 +125,7 @@ CREATE TABLE card_progress (
     user_id INT NOT NULL REFERENCES app_user(id) ON DELETE CASCADE,
     card_id INT NOT NULL REFERENCES card(id) ON DELETE CASCADE,
     repetitions INT NOT NULL DEFAULT 0,
-    ease_factor DOUBLE PRECISION NOT NULL DEFAULT 2.5,
+    ease_factor REAL NOT NULL DEFAULT 2.5,
     interval_days INT NOT NULL DEFAULT 0,
     next_review_date DATE NOT NULL DEFAULT CURRENT_DATE,
     PRIMARY KEY (user_id, card_id),
@@ -167,7 +176,7 @@ CREATE TABLE dictionary_progress (
 );
 
 -- ============================================================
--- ЖУРНАЛЫ: БЭКАПЫ, ИМПОРТ, АУДИТ
+-- ЖУРНАЛЫ: БЭКАП, ИМПОРТ, АУДИТ
 -- ============================================================
 
 CREATE TABLE backup_log (
@@ -223,18 +232,8 @@ CREATE TABLE audit_log (
 );
 
 -- ============================================================
--- ИНДЕКСЫ
+-- ИНДЕКСЫ ПО ВНЕШНИМ КЛЮЧАМ
 -- ============================================================
-
-CREATE INDEX idx_backup_log_started ON backup_log(started_at);
-
-CREATE INDEX idx_import_log_module ON import_log(module_id);
-CREATE INDEX idx_import_log_user ON import_log(user_id);
-CREATE INDEX idx_import_log_started ON import_log(started_at);
-
-CREATE INDEX idx_audit_table_record ON audit_log(table_name, record_id, id DESC);
-CREATE INDEX idx_audit_changed_at ON audit_log(changed_at);
-CREATE INDEX idx_audit_user ON audit_log(app_user_id);
 
 CREATE INDEX idx_dictionary_author ON dictionary(author_id);
 CREATE INDEX idx_dictionary_source_lang ON dictionary(source_language_id);
@@ -263,14 +262,69 @@ CREATE INDEX idx_study_session_dictionary ON study_session(dictionary_id);
 CREATE INDEX idx_dict_progress_user ON dictionary_progress(user_id);
 CREATE INDEX idx_dict_progress_dict ON dictionary_progress(dictionary_id);
 
+CREATE INDEX idx_backup_log_started ON backup_log(started_at);
+CREATE INDEX idx_backup_log_user ON backup_log(user_id);
+
+CREATE INDEX idx_import_log_module ON import_log(module_id);
+CREATE INDEX idx_import_log_user ON import_log(user_id);
+CREATE INDEX idx_import_log_started ON import_log(started_at);
+
+CREATE INDEX idx_audit_table_record ON audit_log(table_name, record_id, id DESC);
+CREATE INDEX idx_audit_changed_at ON audit_log(changed_at);
+CREATE INDEX idx_audit_user ON audit_log(app_user_id);
+
+-- ============================================================
+-- ИНДЕКСЫ ДЛЯ ПОИСКА, ФИЛЬТРАЦИИ И ПРОИЗВОДИТЕЛЬНОСТИ
+-- ============================================================
+
 CREATE INDEX idx_dictionary_name_lower ON dictionary (LOWER(name));
 CREATE INDEX idx_module_dictionary_name ON module (dictionary_id, LOWER(name));
 CREATE INDEX idx_card_dictionary_term ON card (dictionary_id, LOWER(term));
 CREATE INDEX idx_card_term_lower ON card (LOWER(term));
 CREATE INDEX idx_card_translation_lower ON card (LOWER(translation));
 
+-- Индексы, добавленные в рамках Задания 8 (производительность)
+CREATE INDEX idx_result_task_errors_pos ON result(task_id) WHERE errors_count > 0;
+CREATE INDEX idx_result_task_id_errors ON result(task_id, errors_count);
+CREATE INDEX idx_card_progress_ease ON card_progress(ease_factor, repetitions, card_id);
+CREATE INDEX idx_card_progress_card_interval_ease
+    ON card_progress(card_id, interval_days, ease_factor);
+
 -- ============================================================
--- ФУНКЦИЯ И ТРИГГЕРЫ АУДИТА
+-- МАТЕРИАЛИЗОВАННОЕ ПРЕДСТАВЛЕНИЕ ДЛЯ ОТЧЁТА "ОШИБКИ ПО МОДУЛЯМ"
+-- ============================================================
+
+CREATE MATERIALIZED VIEW mv_errors_by_modules AS
+SELECT d.id AS dictionary_id,
+       d.name AS dictionary,
+       d.author_id,
+       u.name AS author,
+       m.id AS module_id,
+       m.name AS module,
+       COUNT(*) AS attempts,
+       SUM(r.errors_count) AS total_errors,
+       ROUND(AVG(r.errors_count)::numeric, 2) AS avg_errors
+FROM result r
+JOIN task t ON t.id = r.task_id
+JOIN module m ON m.id = t.module_id
+JOIN dictionary d ON d.id = m.dictionary_id
+JOIN app_user u ON u.id = d.author_id
+GROUP BY d.id, d.name, d.author_id, u.name, m.id, m.name
+HAVING SUM(r.errors_count) > 0;
+
+CREATE UNIQUE INDEX idx_mv_errors_by_modules_key
+    ON mv_errors_by_modules(dictionary_id, module_id);
+CREATE INDEX idx_mv_errors_by_modules_total_errors
+    ON mv_errors_by_modules(total_errors DESC);
+
+CREATE OR REPLACE FUNCTION refresh_mv_errors_by_modules() RETURNS void AS $$
+BEGIN
+    REFRESH MATERIALIZED VIEW mv_errors_by_modules;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER;
+
+-- ============================================================
+-- АУДИТ: ТРИГГЕРЫ И ФУНКЦИИ ВОССТАНОВЛЕНИЯ
 -- ============================================================
 
 CREATE OR REPLACE FUNCTION audit_trigger_func() RETURNS TRIGGER AS $$
@@ -302,26 +356,19 @@ BEGIN
 
     RETURN COALESCE(NEW, OLD);
 END;
-$$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public;
+$$ LANGUAGE plpgsql SECURITY DEFINER;
 
-DROP TRIGGER IF EXISTS trg_audit_card ON card;
 CREATE TRIGGER trg_audit_card
     AFTER INSERT OR UPDATE OR DELETE ON card
     FOR EACH ROW EXECUTE FUNCTION audit_trigger_func();
 
-DROP TRIGGER IF EXISTS trg_audit_module ON module;
 CREATE TRIGGER trg_audit_module
     AFTER INSERT OR UPDATE OR DELETE ON module
     FOR EACH ROW EXECUTE FUNCTION audit_trigger_func();
 
-DROP TRIGGER IF EXISTS trg_audit_dictionary ON dictionary;
 CREATE TRIGGER trg_audit_dictionary
     AFTER INSERT OR UPDATE OR DELETE ON dictionary
     FOR EACH ROW EXECUTE FUNCTION audit_trigger_func();
-
--- ============================================================
--- ФУНКЦИИ ВОССТАНОВЛЕНИЯ ЗАПИСЕЙ ИЗ АУДИТА
--- ============================================================
 
 CREATE OR REPLACE FUNCTION restore_card_audit(p_audit_id INT) RETURNS JSONB AS $$
 DECLARE
@@ -351,8 +398,6 @@ BEGIN
         SET dictionary_id = EXCLUDED.dictionary_id,
             term = EXCLUDED.term,
             translation = EXCLUDED.translation;
-
-        PERFORM setval('card_id_seq', GREATEST(COALESCE((SELECT MAX(id) FROM card), 1), 1), true);
         RETURN jsonb_build_object('ok', true, 'action', 'insert_deleted');
     ELSE
         UPDATE card
@@ -363,7 +408,7 @@ BEGIN
         RETURN jsonb_build_object('ok', true, 'action', 'update_old');
     END IF;
 END;
-$$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public;
+$$ LANGUAGE plpgsql SECURITY DEFINER;
 
 CREATE OR REPLACE FUNCTION restore_module_audit(p_audit_id INT) RETURNS JSONB AS $$
 DECLARE
@@ -389,9 +434,8 @@ BEGIN
         INSERT INTO module (id, dictionary_id, name)
         VALUES ((v_old->>'id')::INT, (v_old->>'dictionary_id')::INT, v_old->>'name')
         ON CONFLICT (id) DO UPDATE
-        SET dictionary_id = EXCLUDED.dictionary_id, name = EXCLUDED.name;
-
-        PERFORM setval('module_id_seq', GREATEST(COALESCE((SELECT MAX(id) FROM module), 1), 1), true);
+        SET dictionary_id = EXCLUDED.dictionary_id,
+            name = EXCLUDED.name;
         RETURN jsonb_build_object('ok', true, 'action', 'insert_deleted');
     ELSE
         UPDATE module
@@ -401,7 +445,7 @@ BEGIN
         RETURN jsonb_build_object('ok', true, 'action', 'update_old');
     END IF;
 END;
-$$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public;
+$$ LANGUAGE plpgsql SECURITY DEFINER;
 
 CREATE OR REPLACE FUNCTION restore_dictionary_audit(p_audit_id INT) RETURNS JSONB AS $$
 DECLARE
@@ -434,8 +478,6 @@ BEGIN
             author_id = EXCLUDED.author_id,
             source_language_id = EXCLUDED.source_language_id,
             target_language_id = EXCLUDED.target_language_id;
-
-        PERFORM setval('dictionary_id_seq', GREATEST(COALESCE((SELECT MAX(id) FROM dictionary), 1), 1), true);
         RETURN jsonb_build_object('ok', true, 'action', 'insert_deleted');
     ELSE
         UPDATE dictionary
@@ -447,7 +489,7 @@ BEGIN
         RETURN jsonb_build_object('ok', true, 'action', 'update_old');
     END IF;
 END;
-$$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public;
+$$ LANGUAGE plpgsql SECURITY DEFINER;
 
 CREATE OR REPLACE FUNCTION restore_audit_record(p_audit_id INT) RETURNS JSONB AS $$
 DECLARE
@@ -468,12 +510,7 @@ BEGIN
         RETURN jsonb_build_object('ok', false, 'message', 'Восстановление не поддерживается');
     END IF;
 END;
-$$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public;
-
-REVOKE ALL ON FUNCTION restore_card_audit(INT) FROM PUBLIC;
-REVOKE ALL ON FUNCTION restore_module_audit(INT) FROM PUBLIC;
-REVOKE ALL ON FUNCTION restore_dictionary_audit(INT) FROM PUBLIC;
-REVOKE ALL ON FUNCTION restore_audit_record(INT) FROM PUBLIC;
+$$ LANGUAGE plpgsql SECURITY DEFINER;
 
 -- ============================================================
 -- РОЛЬ СУБД С МИНИМАЛЬНЫМИ ПРИВИЛЕГИЯМИ
@@ -505,8 +542,14 @@ ALTER DEFAULT PRIVILEGES IN SCHEMA public
 ALTER DEFAULT PRIVILEGES IN SCHEMA public
     GRANT USAGE, SELECT ON SEQUENCES TO app_user_role;
 
+REVOKE CREATE ON SCHEMA public FROM app_user_role;
+
+-- Аудит: приложение только читает и вызывает восстановление
 REVOKE ALL ON audit_log FROM app_user_role;
 GRANT SELECT ON audit_log TO app_user_role;
 GRANT EXECUTE ON FUNCTION restore_audit_record(INT) TO app_user_role;
 
-REVOKE CREATE ON SCHEMA public FROM app_user_role;
+-- Материализованное представление: чтение и обновление через функцию
+GRANT SELECT ON mv_errors_by_modules TO app_user_role;
+REVOKE ALL ON FUNCTION refresh_mv_errors_by_modules() FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION refresh_mv_errors_by_modules() TO app_user_role;

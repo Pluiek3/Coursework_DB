@@ -2,6 +2,7 @@ import json
 from peewee import JOIN
 from app.services.backup import BackupService
 from app.database.models import BackupLog, AppUser
+from app.services.audit import AuditService
 
 from PySide6.QtCore import QObject, Signal, Property, Slot
 from app.database.db import db
@@ -37,6 +38,9 @@ class Backend(QObject):
         self._last_import_status = ""
         self._last_import_message = ""
         self._last_import_rejected = []
+        self._audit_history = []
+        self._audit_message = ""
+        self._audit_card_id = -1
 
         # Пагинация/счётчики
         self._mc_page = 1
@@ -73,6 +77,7 @@ class Backend(QObject):
         self.reports_service = ReportsService(self)
         self.backup_service = BackupService(self)
         self.import_service = ImportService(self)
+        self.audit_service = AuditService(self)
 
         try:
             db.connect(reuse_if_open=True)
@@ -250,6 +255,12 @@ class Backend(QObject):
 
     @Property(list, notify=dataChanged)
     def lastImportRejected(self): return self._last_import_rejected
+
+    @Property(list, notify=dataChanged)
+    def auditHistory(self): return self._audit_history
+
+    @Property(str, notify=dataChanged)
+    def auditMessage(self): return self._audit_message
 
     # ---------- Слоты авторизации ----------
 
@@ -438,4 +449,22 @@ class Backend(QObject):
         self._last_import_status = ""
         self._last_import_message = ""
         self._last_import_rejected = []
+        self.dataChanged.emit()
+
+    @Slot(int)
+    def loadCardHistory(self, card_id):
+        try:
+            self._audit_card_id = card_id
+            self._audit_history = self.audit_service.get_card_history(card_id)
+            self._audit_message = ""
+            self.dataChanged.emit()
+        except Exception as e:
+            self.set_error(f"Ошибка загрузки истории: {e}")
+
+    @Slot(int)
+    def restoreAuditRecord(self, audit_id):
+        ok, msg = self.audit_service.restore_record(audit_id)
+        self._audit_message = msg
+        if ok and self._audit_card_id > 0:
+            self._audit_history = self.audit_service.get_card_history(self._audit_card_id)
         self.dataChanged.emit()

@@ -43,6 +43,19 @@ class DictionaryService:
             return self.backend._current_dict_author_id == self.backend._current_user_id
         return False
 
+    # ---------- Контекст аудита ----------
+
+    def _set_audit_ctx(self):
+        try:
+            db.execute_sql(
+                "SELECT set_config('app.audit_user_id', %s, true), "
+                "set_config('app.audit_user_name', %s, true)",
+                (str(self.backend._current_user_id),
+                 self.backend._current_user_name or "")
+            )
+        except Exception as e:
+            print(f"Ошибка установки контекста аудита: {e}")
+
     # ---------- Языки ----------
 
     def load_languages(self):
@@ -94,6 +107,7 @@ class DictionaryService:
                 return
 
             with db.atomic():
+                self._set_audit_ctx()
                 src, _ = Language.get_or_create(name=src_name)
                 tgt, _ = Language.get_or_create(name=tgt_name)
                 Dictionary.create(
@@ -118,7 +132,9 @@ class DictionaryService:
                 self.backend.set_error("Можно удалять только свои словари")
                 return
 
-            Dictionary.delete_by_id(dict_id)
+            with db.atomic():
+                self._set_audit_ctx()
+                Dictionary.delete_by_id(dict_id)
 
             if self.backend._current_dict_id == dict_id:
                 self.backend._current_dict_id = -1
@@ -142,7 +158,6 @@ class DictionaryService:
             self.backend._current_dict_name = d.name
             self.backend._current_dict_author_id = d.author.id
 
-            # сброс параметров при смене словаря
             self._dc_search = ""
             self._dc_sort = "term"
             self._dc_order = "asc"
@@ -158,7 +173,7 @@ class DictionaryService:
         except Exception as e:
             self.backend.set_error(f"Ошибка выбора словаря: {e}")
 
-    # ---------- Модули словаря (с поиском, сортировкой, пагинацией) ----------
+    # ---------- Модули словаря (поиск/сортировка/пагинация) ----------
 
     def load_dictionary_modules(self):
         try:
@@ -212,7 +227,10 @@ class DictionaryService:
                 self.backend.set_error("Словарь не найден")
                 return
 
-            Module.create(dictionary=dictionary_id, name=name)
+            with db.atomic():
+                self._set_audit_ctx()
+                Module.create(dictionary=dictionary_id, name=name)
+
             self.backend.clear_error()
             self.load_dictionaries()
             self._dm_page = 1
@@ -230,7 +248,9 @@ class DictionaryService:
                 return
 
             dict_id = module.dictionary.id
-            Module.delete_by_id(module_id)
+            with db.atomic():
+                self._set_audit_ctx()
+                Module.delete_by_id(module_id)
 
             if self.backend._current_module_id == module_id:
                 self.backend._current_module_id = -1
@@ -244,7 +264,7 @@ class DictionaryService:
         except Exception as e:
             self.backend.set_error(f"Ошибка удаления модуля: {e}")
 
-    # ---------- Карточки словаря (с поиском, сортировкой, пагинацией) ----------
+    # ---------- Карточки словаря (поиск/сортировка/пагинация) ----------
 
     def load_dictionary_cards(self):
         try:
@@ -384,6 +404,7 @@ class DictionaryService:
                 return
 
             with db.atomic():
+                self._set_audit_ctx()
                 new_card = Card.create(
                     dictionary=self.backend._current_dict_id,
                     term=term,
@@ -416,7 +437,8 @@ class DictionaryService:
                 return
 
             with db.atomic():
-                Card.update(term=term, translation=translation)\
+                self._set_audit_ctx()
+                Card.update(term=term, translation=translation) \
                     .where(Card.id == card_id).execute()
                 CardTag.delete().where(CardTag.card == card_id).execute()
                 if tag_name.strip():
@@ -435,7 +457,10 @@ class DictionaryService:
                 self.backend.set_error("Недостаточно прав для удаления карточки")
                 return
 
-            Card.delete_by_id(card_id)
+            with db.atomic():
+                self._set_audit_ctx()
+                Card.delete_by_id(card_id)
+
             self.backend.clear_error()
             self.load_module_cards()
             self.load_dictionary_cards()

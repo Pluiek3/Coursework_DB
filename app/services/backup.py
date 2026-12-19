@@ -21,7 +21,8 @@ BACKUP_DIR = os.path.join(BASE_DIR, "backups")
 RESTORE_TABLES = [
     "language", "app_user", "progress", "dictionary", "module", "card",
     "tag", "card_tag", "module_card", "task", "result", "card_progress",
-    "study_session", "dictionary_progress", "backup_log"
+    "study_session", "dictionary_progress", "backup_log" "audit_log", 
+    "import_log"
 ]
 
 ORPHAN_CHECKS = [

@@ -223,3 +223,22 @@ class ImportLog(BaseModel):
             (('user',), False),
             (('started_at',), False),
         )
+
+class AuditLog(BaseModel):
+    table_name = CharField(max_length=64)
+    record_id = IntegerField()
+    operation = CharField(max_length=10,
+                          constraints=[Check("operation IN ('INSERT', 'UPDATE', 'DELETE')")])
+    old_data = TextField(null=True)
+    new_data = TextField(null=True)
+    changed_by = CharField(max_length=128)
+    changed_at = DateTimeField(default=datetime.datetime.now)
+    app_user_id = IntegerField(null=True)
+    app_user_name = CharField(max_length=100, null=True)
+
+    class Meta:
+        table_name = 'audit_log'
+        indexes = (
+            (('table_name', 'record_id'), False),
+            (('changed_at',), False),
+        )

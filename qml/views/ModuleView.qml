@@ -301,6 +301,15 @@ Rectangle {
                                 font.pixelSize: 16
                                 onClicked: backend.deleteCard(modelData.id)
                             }
+                            Button {
+                                text: "..."
+                                flat: true
+                                font.pixelSize: 16
+                                onClicked: {
+                                    auditDialog.cardId = modelData.id
+                                    auditDialog.open()
+                                }
+                            }
                         }
                     }
                 }
@@ -310,6 +319,10 @@ Rectangle {
 
     CardDialog {
         id: cardDialog
+    }
+    
+    AuditHistoryDialog {
+        id: auditDialog
     }
     
     ImportDialog {

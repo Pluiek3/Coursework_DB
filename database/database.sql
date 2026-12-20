@@ -25,10 +25,6 @@ DROP TABLE IF EXISTS audit_log CASCADE;
 DROP TABLE IF EXISTS app_user CASCADE;
 DROP TABLE IF EXISTS language CASCADE;
 
--- ============================================================
--- СПРАВОЧНИКИ И ПОЛЬЗОВАТЕЛИ
--- ============================================================
-
 CREATE TABLE language (
     id SERIAL PRIMARY KEY,
     name VARCHAR(100) NOT NULL UNIQUE,
@@ -50,10 +46,6 @@ CREATE TABLE progress (
     id SERIAL PRIMARY KEY,
     user_id INT NOT NULL UNIQUE REFERENCES app_user(id) ON DELETE CASCADE
 );
-
--- ============================================================
--- СЛОВАРИ, МОДУЛИ, КАРТОЧКИ, ТЕГИ
--- ============================================================
 
 CREATE TABLE dictionary (
     id SERIAL PRIMARY KEY,
@@ -98,9 +90,7 @@ CREATE TABLE module_card (
     PRIMARY KEY (module_id, card_id)
 );
 
--- ============================================================
--- ЗАДАНИЯ И РЕЗУЛЬТАТЫ
--- ============================================================
+-- Задания и результаты
 
 CREATE TABLE task (
     id SERIAL PRIMARY KEY,
@@ -117,9 +107,7 @@ CREATE TABLE result (
     CONSTRAINT chk_result_errors_count_non_negative CHECK (errors_count >= 0)
 );
 
--- ============================================================
--- ИНТЕРВАЛЬНОЕ ПОВТОРЕНИЕ (SRS)
--- ============================================================
+-- (SRS)
 
 CREATE TABLE card_progress (
     user_id INT NOT NULL REFERENCES app_user(id) ON DELETE CASCADE,
@@ -134,9 +122,7 @@ CREATE TABLE card_progress (
     CONSTRAINT chk_card_progress_ease_factor CHECK (ease_factor >= 1.3)
 );
 
--- ============================================================
--- УЧЕБНЫЕ СЕССИИ И ПРОГРЕСС ПО СЛОВАРЯМ
--- ============================================================
+-- Учебные сессии и прогресс по словарям
 
 CREATE TABLE study_session (
     id SERIAL PRIMARY KEY,
@@ -175,9 +161,7 @@ CREATE TABLE dictionary_progress (
         CHECK (completion_percent >= 0 AND completion_percent <= 100)
 );
 
--- ============================================================
--- ЖУРНАЛЫ: БЭКАП, ИМПОРТ, АУДИТ
--- ============================================================
+-- Журналы: бэкап, импорт, аудит
 
 CREATE TABLE backup_log (
     id SERIAL PRIMARY KEY,
@@ -231,9 +215,7 @@ CREATE TABLE audit_log (
     CONSTRAINT chk_audit_operation CHECK (operation IN ('INSERT', 'UPDATE', 'DELETE'))
 );
 
--- ============================================================
--- ИНДЕКСЫ ПО ВНЕШНИМ КЛЮЧАМ
--- ============================================================
+-- Индексы по внешним ключам
 
 CREATE INDEX idx_dictionary_author ON dictionary(author_id);
 CREATE INDEX idx_dictionary_source_lang ON dictionary(source_language_id);
@@ -273,9 +255,7 @@ CREATE INDEX idx_audit_table_record ON audit_log(table_name, record_id, id DESC)
 CREATE INDEX idx_audit_changed_at ON audit_log(changed_at);
 CREATE INDEX idx_audit_user ON audit_log(app_user_id);
 
--- ============================================================
--- ИНДЕКСЫ ДЛЯ ПОИСКА, ФИЛЬТРАЦИИ И ПРОИЗВОДИТЕЛЬНОСТИ
--- ============================================================
+-- Индексы для поиска, фильтрации и производительности
 
 CREATE INDEX idx_dictionary_name_lower ON dictionary (LOWER(name));
 CREATE INDEX idx_module_dictionary_name ON module (dictionary_id, LOWER(name));
@@ -290,9 +270,7 @@ CREATE INDEX idx_card_progress_ease ON card_progress(ease_factor, repetitions, c
 CREATE INDEX idx_card_progress_card_interval_ease
     ON card_progress(card_id, interval_days, ease_factor);
 
--- ============================================================
--- МАТЕРИАЛИЗОВАННОЕ ПРЕДСТАВЛЕНИЕ ДЛЯ ОТЧЁТА "ОШИБКИ ПО МОДУЛЯМ"
--- ============================================================
+-- Материализованное представление для отчета "ошибки по модулям"
 
 CREATE MATERIALIZED VIEW mv_errors_by_modules AS
 SELECT d.id AS dictionary_id,
@@ -323,9 +301,7 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql SECURITY DEFINER;
 
--- ============================================================
--- АУДИТ: ТРИГГЕРЫ И ФУНКЦИИ ВОССТАНОВЛЕНИЯ
--- ============================================================
+-- Аудит: триггеры и функции восстановления
 
 CREATE OR REPLACE FUNCTION audit_trigger_func() RETURNS TRIGGER AS $$
 DECLARE
@@ -512,16 +488,12 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql SECURITY DEFINER;
 
--- ============================================================
--- РОЛЬ СУБД С МИНИМАЛЬНЫМИ ПРИВИЛЕГИЯМИ
--- ============================================================
+-- Роль СУБД с минимальными привилегиями
 
 DO $$
 BEGIN
     IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'app_user_role') THEN
-        CREATE ROLE app_user_role LOGIN PASSWORD 'AppRole_Pass_2026';
-    ELSE
-        ALTER ROLE app_user_role LOGIN PASSWORD 'AppRole_Pass_2026';
+        CREATE ROLE app_user_role LOGIN;
     END IF;
 END
 $$;

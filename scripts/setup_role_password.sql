@@ -1,9 +1,28 @@
-\set ON_ERROR_STOP on
+-- Установка пароля прикладной роли.
+-- Пароль передаётся переменной и НЕ хранится в файле.
+-- Запуск:
+--   psql -U <владелец> -h localhost -d slovnicek \
+--        -v role_password="..." -f scripts/setup_role_password.sql
 
--- Создаём роль, если её ещё нет (на случай запуска отдельно от database.sql)
-SELECT format('CREATE ROLE app_user_role LOGIN PASSWORD %L', :'app_password')
-WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'app_user_role')
-\gexec
+-- Защита: переменная обязательно должна быть задана
+\if :{?role_password}
+\else
+\echo 'ОШИБКА: переменная role_password не задана.'
+\echo 'Запуск: psql -v role_password="..." -f scripts/setup_role_password.sql'
+\quit
+\endif
 
--- Устанавливаем/обновляем пароль из переменной psql
-ALTER ROLE app_user_role WITH LOGIN PASSWORD :'app_password';
+-- Гарантируем существование роли (она уже создаётся в database.sql,
+DO $$
+BEGIN
+    IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'app_user_role') THEN
+        CREATE ROLE app_user_role LOGIN;
+    END IF;
+END
+$$;
+
+-- Устанавливаем пароль. :'role_password' подставляется как строковый
+-- литерал с экранированием — форматировать через format() не нужно.
+ALTER ROLE app_user_role WITH LOGIN PASSWORD :'role_password';
+
+\echo 'Пароль роли app_user_role установлен.'

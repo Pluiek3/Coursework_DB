@@ -119,7 +119,7 @@ CREATE TABLE card_progress (
     PRIMARY KEY (user_id, card_id),
     CONSTRAINT chk_card_progress_repetitions_non_negative CHECK (repetitions >= 0),
     CONSTRAINT chk_card_progress_interval_non_negative CHECK (interval_days >= 0),
-    CONSTRAINT chk_card_progress_ease_factor CHECK (ease_factor >= 1.3)
+    CONSTRAINT chk_card_progress_ease_factor CHECK (ease_factor >= 1.3::real)
 );
 
 -- Учебные сессии и прогресс по словарям
